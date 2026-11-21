@@ -12,6 +12,7 @@ import {
 
 // اگر IndicatorModal فایل جداگانه ندارید، از این استفاده کنید:
 import { FaChartLine, FaTimes, FaSearch } from "react-icons/fa";
+import "./ChartContainer.css";
 
 const indicatorsList = [
   {
@@ -91,14 +92,14 @@ function IndicatorModal({ isOpen, onClose }) {
         }
       }}
     >
-      <div className="bg-[#101820] rounded-xl shadow-2xl w-full max-w-lg border border-gray-700">
-        <div className="flex items-center justify-between p-4 border-b border-gray-800 sticky top-0 bg-[#101820] z-10">
-          <h2 className="text-xl font-bold text-gray-100 flex items-center gap-2">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c1520] shadow-2xl shadow-black/60">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.07] bg-[#0d1722] p-4">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
             <FaChartLine className="text-blue-400" /> Indicators
           </h2>
           <button
             onClick={() => { if (typeof onClose === "function") onClose(); }}
-            className="text-gray-400 hover:text-red-400 p-2 rounded-full transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-400/10 hover:text-rose-200"
             title="بستن"
           >
             <FaTimes />
@@ -112,18 +113,18 @@ function IndicatorModal({ isOpen, onClose }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Indicators(RSI, MACD, EMA, ...)"
-              className="pl-10 pr-3 py-2.5 w-full rounded-lg bg-[#0b0f14] text-gray-200 placeholder-gray-500 border border-gray-700 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#080e15] py-3 pl-10 pr-3 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-sky-400/40 focus:ring-2 focus:ring-sky-400/10"
             />
           </div>
         </div>
 
-        <div className="overflow-y-auto max-h-[60vh] border-t border-gray-800">
+        <div className="max-h-[min(60vh,520px)] overflow-y-auto border-t border-white/[0.07]">
           {filtered.length > 0 ? (
             filtered.map((ind) => (
               <button
                 key={ind.id || ind.name}
                 onClick={() => choose(ind)}
-                className="w-full text-left px-4 py-3 hover:bg-[#1a2332] transition-colors flex flex-col justify-start border-b border-gray-800 last:border-b-0"
+                className="flex w-full flex-col justify-start border-b border-white/[0.055] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-white/[0.04]"
               >
                 <div className="flex items-center justify-between w-full">
                   <div className="text-sm font-medium text-gray-100">{ind.name}</div>
@@ -144,7 +145,7 @@ function IndicatorModal({ isOpen, onClose }) {
 // -----------------------------------------------------------------------------
 // Configuration constants
 // -----------------------------------------------------------------------------
-const DRAW_COLOR = "#1e90ff";
+const DRAW_COLOR = "#38bdf8";
 const DRAW_WIDTH = 2;
 const RIGHT_GUTTER = 70;
 const STORAGE_PREFIX = "tvmini:drawings:v1";
@@ -309,6 +310,16 @@ function requestErrorMessage(error, fallback) {
   return typeof message === "string" && message.trim() ? message : fallback;
 }
 
+function formatChartPrice(value) {
+  if (!Number.isFinite(Number(value))) return "—";
+  const price = Number(value);
+  const decimals = price >= 1000 ? 2 : price >= 1 ? 4 : 6;
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(price);
+}
+
 // -----------------------------------------------------------------------------
 // Main component
 // -----------------------------------------------------------------------------
@@ -319,6 +330,7 @@ export default function ChartContainer({
   onLivePrice,
 }) {
   const containerRef = useRef(null);
+  const indicatorDockRef = useRef(null);
   const chartRef = useRef(null);
   const candleSeriesRef = useRef(null);
   const svgRef = useRef(null);
@@ -332,6 +344,7 @@ export default function ChartContainer({
   const [loading, setLoading] = useState(false);
   const [chartError, setChartError] = useState("");
   const [chartRetry, setChartRetry] = useState(0);
+  const hasFittedContentRef = useRef(false);
   const [fade, setFade] = useState(false);
   const fadeTimeoutRef = useRef(null);
   const restoringTimeoutRef = useRef(null);
@@ -549,29 +562,78 @@ export default function ChartContainer({
   // -----------------------------------------------------------------------
   useEffect(() => {
     if (!containerRef.current) return;
+    const initialWidth = Math.max(containerRef.current.clientWidth || 0, 320);
+    const initialHeight = Math.max(containerRef.current.clientHeight || 0, 340);
+
     const chart = createChart(containerRef.current, {
-      width: containerRef.current.clientWidth || 800,
-      height: containerRef.current.clientHeight || 400,
-      layout: { background: { color: "#0b0f14" }, textColor: "#d1d5db" },
-      rightPriceScale: { borderColor: "#262b33" },
-      timeScale: { borderColor: "#262b33", timeVisible: true },
-      grid: { vertLines: { color: "#1e232a" }, horzLines: { color: "#1e232a" } },
+      width: initialWidth,
+      height: initialHeight,
+      layout: {
+        background: { color: "#07111b" },
+        textColor: "#91a4b8",
+        fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
+        fontSize: 11,
+      },
+      rightPriceScale: {
+        visible: true,
+        borderVisible: false,
+        minimumWidth: 76,
+        scaleMargins: { top: 0.09, bottom: 0.09 },
+        entireTextOnly: true,
+      },
+      timeScale: {
+        borderVisible: false,
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 8,
+        barSpacing: initialWidth < 600 ? 5 : 8,
+        minBarSpacing: 2,
+        fixLeftEdge: false,
+        fixRightEdge: false,
+      },
+      grid: {
+        vertLines: { color: "rgba(148, 163, 184, 0.055)" },
+        horzLines: { color: "rgba(148, 163, 184, 0.075)" },
+      },
       crosshair: {
         mode: 0,
-        vertLine: { width: 1, color: "#888", style: 2, labelBackgroundColor: "#333" },
-        horzLine: { color: "#888", style: 2, labelBackgroundColor: "#333" },
+        vertLine: {
+          width: 1,
+          color: "rgba(125, 211, 252, 0.42)",
+          style: 2,
+          labelBackgroundColor: "#16415a",
+        },
+        horzLine: {
+          width: 1,
+          color: "rgba(125, 211, 252, 0.42)",
+          style: 2,
+          labelBackgroundColor: "#16415a",
+        },
       },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: false,
+      },
+      handleScale: {
+        axisPressedMouseMove: true,
+        mouseWheel: true,
+        pinch: true,
+      },
     });
 
     const series = chart.addCandlestickSeries({
-      upColor: "#00ff7f",
-      downColor: "#ff4c4c",
-      borderUpColor: "#00ff7f",
-      borderDownColor: "#ff4c4c",
-      wickUpColor: "#00ff7f",
-      wickDownColor: "#ff4c4c",
+      upColor: "#16a085",
+      downColor: "#e45b68",
+      borderUpColor: "#16a085",
+      borderDownColor: "#e45b68",
+      wickUpColor: "#16a085",
+      wickDownColor: "#e45b68",
+      lastValueVisible: true,
+      priceLineVisible: true,
+      priceLineWidth: 1,
+      priceLineStyle: 2,
     });
 
     chartRef.current = chart;
@@ -593,19 +655,35 @@ export default function ChartContainer({
     mainTimeScale.subscribeVisibleLogicalRangeChange(rangeHandler);
     indicatorsUnsubscribeRef.current = { timeScale: mainTimeScale, handler: rangeHandler };
     try {
+      let resizeFrame = 0;
       const ro = new ResizeObserver(() => {
-        try {
-          if (containerRef.current && chartRef.current) {
-            const w = containerRef.current.clientWidth || 800;
-            const h = containerRef.current.clientHeight || 400;
-            // prefer applyOptions, fallback to resize
-            try { chartRef.current.applyOptions({ width: w, height: h }); } catch (e) { try { chartRef.current.resize(w, h); } catch (_) { } }
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(() => {
+          const element = containerRef.current;
+          const activeChart = chartRef.current;
+          if (!element || !activeChart || !element.isConnected) return;
+
+          const width = Math.floor(element.clientWidth);
+          const height = Math.floor(element.clientHeight);
+          // A hidden mobile tab can briefly report 0x0. Wait until it becomes visible.
+          if (width < 80 || height < 80) return;
+
+          try {
+            activeChart.resize(width, height);
+            activeChart.timeScale().applyOptions({
+              barSpacing: width < 600 ? 5 : 8,
+              rightOffset: width < 600 ? 5 : 8,
+            });
+          } catch (error) {
+            console.warn("Main chart resize failed:", error);
           }
-        } catch (e) { /* swallow */ }
+        });
       });
       ro.observe(containerRef.current);
       resizeObserverRef.current = ro;
-    } catch (e) { /* ignore if ResizeObserver not available */ }
+    } catch (error) {
+      console.warn("Main chart ResizeObserver is unavailable:", error);
+    }
 
     return () => {
       clearTimeout(restoringTimeoutRef.current);
@@ -801,57 +879,27 @@ export default function ChartContainer({
             }
             if (!rsiSafeData.length) break;
 
-            // helper: climb DOM to find the panels container (flex-1 flex-col)
-            const findPanelsParent = (start) => {
-              let node = start;
-              while (node) {
-                try {
-                  const cls = node.className || '';
-                  if (typeof cls === 'string' && cls.includes && cls.includes('flex-1') && cls.includes('flex-col')) {
-                    return node;
-                  }
-                } catch (e) { }
-                node = node.parentElement;
-              }
-              return null;
-            };
+            // Mount RSI in the dedicated indicator dock, never in the price-chart viewport.
+            const panelsParent = indicatorDockRef.current;
+            if (!panelsParent) {
+              console.warn("Indicator dock is not available; RSI panel was not mounted.");
+              break;
+            }
 
             const rsiContainer = document.createElement('div');
             rsiContainer.id = 'rsi-chart-container';
             Object.assign(rsiContainer.style, {
               width: '100%',
-              height: '180px',
-              marginTop: '8px',
+              height: '160px',
               border: '1px solid #262b33',
               borderRadius: '8px',
               backgroundColor: '#0b0f14',
               position: 'relative',
               overflow: 'hidden',
-              flex: '0 0 auto'
+              flex: '0 0 160px'
             });
             rsiContainer.classList.add('indicator-panel');
-
-            // decide parent
-            let panelsParent = null;
-            try {
-              panelsParent = findPanelsParent(containerRef.current) || containerRef.current.parentElement;
-            } catch (e) {
-              panelsParent = containerRef.current?.parentElement;
-            }
-
-            if (panelsParent) {
-              const firstIndicator = panelsParent.querySelector && panelsParent.querySelector('.indicator-panel');
-              if (!rsiContainer.parentElement) {
-                if (firstIndicator) panelsParent.insertBefore(rsiContainer, firstIndicator);
-                else panelsParent.appendChild(rsiContainer);
-              }
-              if (!rsiContainer.classList.contains('indicator-panel')) rsiContainer.classList.add('indicator-panel');
-            } else {
-              if (!rsiContainer.parentElement && containerRef.current && containerRef.current.parentElement) {
-                containerRef.current.parentElement.appendChild(rsiContainer);
-                if (!rsiContainer.classList.contains('indicator-panel')) rsiContainer.classList.add('indicator-panel');
-              }
-            }
+            panelsParent.appendChild(rsiContainer);
 
             // create chart
             const rsiChart = createChart(rsiContainer, {
@@ -954,58 +1002,27 @@ export default function ChartContainer({
             }
             if (candlesData.length < slow + signal) break;
 
-            // helper to find panels parent
-            const findPanelsParent = (start) => {
-              let node = start;
-              while (node) {
-                try {
-                  const cls = node.className || '';
-                  if (typeof cls === 'string' && cls.includes && cls.includes('flex-1') && cls.includes('flex-col')) {
-                    return node;
-                  }
-                } catch (e) { }
-                node = node.parentElement;
-              }
-              return null;
-            };
+            // Mount MACD in the dedicated indicator dock, below the price chart.
+            const panelsParent = indicatorDockRef.current;
+            if (!panelsParent) {
+              console.warn("Indicator dock is not available; MACD panel was not mounted.");
+              break;
+            }
 
-            // create container
             const macdContainer = document.createElement('div');
             macdContainer.id = 'macd-chart-container';
             Object.assign(macdContainer.style, {
               width: '100%',
-              height: '180px', // کمی بلندتر برای MACD
-              marginTop: '8px',
+              height: '160px',
               border: '1px solid #262b33',
               borderRadius: '8px',
               backgroundColor: '#0b0f14',
               position: 'relative',
               overflow: 'hidden',
-              flex: '0 0 auto'
+              flex: '0 0 160px'
             });
             macdContainer.classList.add('indicator-panel');
-
-            // attach
-            let panelsParent = null;
-            try {
-              panelsParent = findPanelsParent(containerRef.current) || containerRef.current.parentElement;
-            } catch (e) {
-              panelsParent = containerRef.current?.parentElement;
-            }
-
-            if (panelsParent) {
-              const firstIndicator = panelsParent.querySelector && panelsParent.querySelector('.indicator-panel');
-              if (!macdContainer.parentElement) {
-                if (firstIndicator) panelsParent.insertBefore(macdContainer, firstIndicator);
-                else panelsParent.appendChild(macdContainer);
-              }
-              if (!macdContainer.classList.contains('indicator-panel')) macdContainer.classList.add('indicator-panel');
-            } else {
-              if (!macdContainer.parentElement && containerRef.current && containerRef.current.parentElement) {
-                containerRef.current.parentElement.appendChild(macdContainer);
-                if (!macdContainer.classList.contains('indicator-panel')) macdContainer.classList.add('indicator-panel');
-              }
-            }
+            panelsParent.appendChild(macdContainer);
 
             // create chart
             const macdChart = createChart(macdContainer, {
@@ -1752,7 +1769,7 @@ export default function ChartContainer({
                   y1={startY}
                   x2={endX}
                   y2={endY}
-                  stroke="#00ff7f"
+                  stroke="#7dd3fc"
                   strokeWidth={DRAW_WIDTH + 4}
                   strokeLinecap="round"
                   opacity={0.3}
@@ -1764,15 +1781,15 @@ export default function ChartContainer({
                 y1={startY}
                 x2={endX}
                 y2={endY}
-                stroke={isSelected ? "#00ff7f" : DRAW_COLOR}
+                stroke={isSelected ? "#7dd3fc" : DRAW_COLOR}
                 strokeWidth={DRAW_WIDTH}
                 strokeLinecap="round"
                 style={{ pointerEvents: "none" }}
               />
               {isSelected && (
                 <>
-                  <circle cx={startX} cy={startY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />
-                  <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
+                  <circle cx={startX} cy={startY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />
+                  <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
                 </>
               )}
             </g>
@@ -1799,7 +1816,7 @@ export default function ChartContainer({
                   y1={y}
                   x2={left + Math.max(0, chartWidth)}
                   y2={y}
-                  stroke="#00ff7f"
+                  stroke="#7dd3fc"
                   strokeWidth={DRAW_WIDTH + 4}
                   strokeDasharray="6,4"
                   opacity={0.3}
@@ -1811,13 +1828,13 @@ export default function ChartContainer({
                 y1={y}
                 x2={left + Math.max(0, chartWidth)}
                 y2={y}
-                stroke={isSelected ? "#00ff7f" : DRAW_COLOR}
+                stroke={isSelected ? "#7dd3fc" : DRAW_COLOR}
                 strokeWidth={DRAW_WIDTH}
                 strokeDasharray="6,4"
                 style={{ pointerEvents: "none" }}
               />
               {isSelected && (
-                <circle cx={left + chartWidth / 2} cy={y} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "grab" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "move"); }} />
+                <circle cx={left + chartWidth / 2} cy={y} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "grab" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "move"); }} />
               )}
             </g>
           );
@@ -1842,12 +1859,12 @@ export default function ChartContainer({
                   width={Math.max(2, w)}
                   height={Math.max(2, h)}
                   fill={`${DRAW_COLOR}22`}
-                  stroke={isSelected ? "#00ff7f" : DRAW_COLOR}
+                  stroke={isSelected ? "#7dd3fc" : DRAW_COLOR}
                   strokeWidth={DRAW_WIDTH}
                   onMouseDown={onShapeMouseDown}
                   style={{ pointerEvents: "auto", cursor: "move" }}
                 />
-                {isSelected && <circle cx={x} cy={y} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />}
+                {isSelected && <circle cx={x} cy={y} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />}
               </g>
             );
           }
@@ -1860,7 +1877,7 @@ export default function ChartContainer({
                   width={w + 4}
                   height={h + 4}
                   fill="none"
-                  stroke="#00ff7f"
+                  stroke="#7dd3fc"
                   strokeWidth={3}
                   opacity={0.3}
                   style={{ pointerEvents: "none" }}
@@ -1872,16 +1889,16 @@ export default function ChartContainer({
                 width={w}
                 height={h}
                 fill={`${DRAW_COLOR}22`}
-                stroke={isSelected ? "#00ff7f" : DRAW_COLOR}
+                stroke={isSelected ? "#7dd3fc" : DRAW_COLOR}
                 strokeWidth={DRAW_WIDTH}
                 onMouseDown={onShapeMouseDown}
                 style={{ pointerEvents: "auto", cursor: "move" }}
               />
               {isSelected && (
                 <>
-                  <circle cx={startX} cy={startY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "nwse-resize" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />
-                  <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "nwse-resize" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
-                  <circle cx={(startX + endX) / 2} cy={(startY + endY) / 2} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "move" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "move"); }} />
+                  <circle cx={startX} cy={startY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "nwse-resize" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />
+                  <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "nwse-resize" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
+                  <circle cx={(startX + endX) / 2} cy={(startY + endY) / 2} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "move" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "move"); }} />
                 </>
               )}
             </g>
@@ -1912,7 +1929,7 @@ export default function ChartContainer({
                   width={maxX - minX + 4}
                   height={Math.abs(endY - startY) + 4}
                   fill="none"
-                  stroke="#00ff7f"
+                  stroke="#7dd3fc"
                   strokeWidth={2}
                   opacity={0.3}
                   style={{ pointerEvents: "none" }}
@@ -1921,7 +1938,7 @@ export default function ChartContainer({
               <g style={{ pointerEvents: "none" }}>
                 {levels.map((level) => {
                   const y = startY + priceRange * level;
-                  const color = level === 0.5 ? "#ffff00" : (isSelected ? "#00ff7f" : DRAW_COLOR);
+                  const color = level === 0.5 ? "#ffff00" : (isSelected ? "#7dd3fc" : DRAW_COLOR);
                   return (
                     <g key={level}>
                       <line x1={minX} y1={y} x2={maxX} y2={y} stroke={color} strokeWidth={1} strokeDasharray="5,4" />
@@ -1934,8 +1951,8 @@ export default function ChartContainer({
               </g>
               {isSelected && (
                 <>
-                  <circle cx={startX} cy={startY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />
-                  <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
+                  <circle cx={startX} cy={startY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "start"); }} />
+                  <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
                 </>
               )}
             </g>
@@ -1961,7 +1978,7 @@ export default function ChartContainer({
               {isSelected && (
                 <polyline
                   points={brushPoints}
-                  stroke="#00ff7f"
+                  stroke="#7dd3fc"
                   strokeWidth={8}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -1972,7 +1989,7 @@ export default function ChartContainer({
               )}
               <polyline
                 points={brushPoints}
-                stroke={isSelected ? "#00ff7f" : "#ff00ff"}
+                stroke={isSelected ? "#7dd3fc" : "#a78bfa"}
                 strokeWidth={3}
                 strokeLinejoin="round"
                 strokeLinecap="round"
@@ -1980,7 +1997,7 @@ export default function ChartContainer({
                 style={{ pointerEvents: "none" }}
               />
               {isSelected && (
-                <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#00ff7f" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
+                <circle cx={endX} cy={endY} r={HANDLE_RADIUS} fill="#7dd3fc" stroke="#000" strokeWidth={SELECTION_STROKE_WIDTH} style={{ pointerEvents: "auto", cursor: "pointer" }} onMouseDown={(e) => { e.stopPropagation(); beginEdit(e, drawing, "end"); }} />
               )}
             </g>
           );
@@ -1998,6 +2015,7 @@ export default function ChartContainer({
   useEffect(() => {
     if (!candleSeriesRef.current) return;
     let cancelled = false;
+    hasFittedContentRef.current = false;
     setLoading(true);
     setFade(true);
     setChartError("");
@@ -2050,6 +2068,22 @@ export default function ChartContainer({
 
         try {
           candleSeriesRef.current.setData(normalized);
+          if (!hasFittedContentRef.current && chartRef.current) {
+            const timeScale = chartRef.current.timeScale();
+            const chartWidth = containerRef.current?.clientWidth || window.innerWidth;
+            const visibleBars = chartWidth < 600 ? 58 : 105;
+            const lastIndex = normalized.length - 1;
+            if (normalized.length > 1) {
+              timeScale.setVisibleLogicalRange({
+                from: Math.max(0, lastIndex - visibleBars + 1),
+                to: lastIndex,
+              });
+            } else {
+              timeScale.fitContent();
+            }
+            timeScale.applyOptions({ rightOffset: chartWidth < 600 ? 5 : 8 });
+            hasFittedContentRef.current = true;
+          }
           setLastCandle(normalized.at(-1));
           setCandlesData(normalized);
           setChartError("");
@@ -2063,6 +2097,22 @@ export default function ChartContainer({
           const lastChunk = normalized.slice(-200);
           try {
             candleSeriesRef.current.setData(lastChunk);
+            if (!hasFittedContentRef.current && chartRef.current) {
+              const timeScale = chartRef.current.timeScale();
+              const chartWidth = containerRef.current?.clientWidth || window.innerWidth;
+              const visibleBars = chartWidth < 600 ? 58 : 105;
+              const lastIndex = lastChunk.length - 1;
+              if (lastChunk.length > 1) {
+                timeScale.setVisibleLogicalRange({
+                  from: Math.max(0, lastIndex - visibleBars + 1),
+                  to: lastIndex,
+                });
+              } else {
+                timeScale.fitContent();
+              }
+              timeScale.applyOptions({ rightOffset: chartWidth < 600 ? 5 : 8 });
+              hasFittedContentRef.current = true;
+            }
             setLastCandle(lastChunk.at(-1));
             setCandlesData(lastChunk);
             setChartError("");
@@ -2159,6 +2209,10 @@ export default function ChartContainer({
     setLatestPriceError("");
 
     const updateLatest = async () => {
+      // Do not keep polling a missing/invalid endpoint (for example HTTP 404).
+      // Network errors, rate limits, timeouts, and server errors remain retryable.
+      let shouldRetry = true;
+      let retryDelay = 10000;
       setLatestPriceLoading(true);
       try {
         const res = await api.getLatestPrice(marketType, symbol, controller.signal);
@@ -2171,14 +2225,23 @@ export default function ChartContainer({
         setLatestPrice(price);
         setLatestPriceError("");
       } catch (err) {
+        const status = err?.response?.status;
+        shouldRetry = !status || status === 408 || status === 429 || status >= 500;
+        if (status === 429) retryDelay = 30000;
+
         if (!cancelled) {
-          console.error("Latest price fetch failed:", err);
+          console.error("Latest price fetch failed:", {
+            status: status ?? "network error",
+            url: err?.config?.url,
+            baseURL: err?.config?.baseURL,
+            message: err?.message,
+          });
           setLatestPriceError(requestErrorMessage(err, "Unable to load the latest price."));
         }
       } finally {
         if (!cancelled) {
           setLatestPriceLoading(false);
-          timeoutId = setTimeout(updateLatest, 10000);
+          if (shouldRetry) timeoutId = setTimeout(updateLatest, retryDelay);
         }
       }
     };
@@ -2277,217 +2340,208 @@ export default function ChartContainer({
   // Render
   // -----------------------------------------------------------------------
   return (
-    <div
-      className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-800 bg-[#0b0f14] transition-opacity duration-300 ${fade ? "opacity-40" : "opacity-100"
-        }`}
+    <section
+      className={`tv-chart-shell relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0b121b] shadow-[0_18px_60px_rgba(0,0,0,0.18)] transition-opacity duration-300 ${fade ? "opacity-70" : "opacity-100"}`}
     >
       <IndicatorModal isOpen={showIndicatorModal} onClose={() => setShowIndicatorModal(false)} />
 
-      <div className="flex shrink-0 flex-col gap-2 border-b border-gray-800 bg-[#071017] p-3 text-gray-200">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <strong className="break-all text-sm sm:text-base">{symbol}</strong>
-            <span className="text-sm text-gray-300">• {marketType} • {interval}</span>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <div className="max-w-full break-words" role={chartError || latestPriceError ? "alert" : undefined}>
-              {loading ? "Loading chart..." : chartError ? (
-                <span className="text-red-300">
-                  Chart unavailable: {chartError}{" "}
-                  <button type="button" onClick={() => setChartRetry((retry) => retry + 1)} className="min-h-9 rounded px-2 underline focus-visible:outline">Retry chart</button>
-                </span>
-              ) : lastCandle ? (
-                <span className={priceColor}>Candle close: {lastCandle.close.toFixed(4)}</span>
-              ) : "No candle data"}
+      <header className="tv-chart-header shrink-0 border-b border-white/[0.06] bg-[#0d1722] px-3 py-3 sm:px-4">
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/10 text-sky-300">
+                <FaChartLine aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h2 className="truncate text-sm font-semibold tracking-wide text-white sm:text-base">{symbol}</h2>
+                  <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">{marketType}</span>
+                </div>
+                <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-slate-500">{interval} timeframe</p>
+              </div>
             </div>
-            <div className="max-w-full break-words">
-              {latestPriceError ? (
-                <span className="text-red-300" role="alert">
-                  Live price unavailable: {latestPriceError}{" "}
-                  <button type="button" onClick={() => setLatestPriceRetry((retry) => retry + 1)} className="min-h-9 rounded px-2 underline focus-visible:outline">Retry live price</button>
-                </span>
-              ) : latestPriceLoading && latestPrice == null ? (
-                "Live: Loading..."
-              ) : latestPrice != null ? (
-                <span>Live: {latestPrice.toFixed(4)}</span>
-              ) : "Live: —"}
+
+            <div className="tv-chart-stats grid w-full grid-cols-2 gap-2 sm:w-auto sm:min-w-[300px]">
+              <div className="tv-chart-stat rounded-lg border border-white/[0.055] bg-[#080e15] px-3 py-2">
+                <p className="text-[9px] uppercase tracking-[0.14em] text-slate-600">Last close</p>
+                <div className={`mt-1 truncate font-mono text-xs font-semibold tabular-nums ${priceColor}`}>
+                  {loading ? "Loading..." : chartError ? "Unavailable" : lastCandle ? formatChartPrice(lastCandle.close) : "—"}
+                </div>
+              </div>
+              <div className="tv-chart-stat rounded-lg border border-white/[0.055] bg-[#080e15] px-3 py-2">
+                <p className="text-[9px] uppercase tracking-[0.14em] text-slate-600">Live price</p>
+                <div className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-emerald-400">
+                  {latestPriceLoading && latestPrice == null ? "Loading..." : latestPrice != null ? formatChartPrice(latestPrice) : latestPriceError ? "Unavailable" : "—"}
+                </div>
+              </div>
             </div>
-            <div aria-label="Time until candle closes">{remainingSec != null ? `⏱️ ${formatRemaining(remainingSec)}` : "–"}</div>
           </div>
-        </div>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-gray-800 pt-2">
-          <ChartToolbar onShowIndicators={() => setShowIndicatorModal(true)} />
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setShowIndicatorModal(true);
-              }}
-              className="min-h-10 rounded border border-blue-500 bg-blue-700 px-3 py-2 text-xs text-white hover:bg-blue-600"
-            >
-              Add indicator
-            </button>
+          {(chartError || latestPriceError) && (
+            <div className="flex flex-col gap-2 rounded-lg border border-rose-400/15 bg-rose-400/[0.05] px-3 py-2 text-[11px] text-rose-200 sm:flex-row sm:items-center sm:justify-between" role="alert">
+              <span className="min-w-0 break-words">{chartError ? `Chart: ${chartError}` : `Live price: ${latestPriceError}`}</span>
+              <div className="flex shrink-0 items-center gap-2">
+                {chartError && <button type="button" onClick={() => setChartRetry((retry) => retry + 1)} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry chart</button>}
+                {latestPriceError && <button type="button" onClick={() => setLatestPriceRetry((retry) => retry + 1)} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry price</button>}
+              </div>
+            </div>
+          )}
 
-            <div className="relative">
+          <div className="tv-chart-toolbar-row flex min-w-0 flex-col gap-2 border-t border-white/[0.06] pt-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="tv-chart-tools-scroll min-w-0 overflow-x-auto pb-0.5">
+              <ChartToolbar />
+            </div>
+            <div className="tv-chart-actions flex min-w-0 flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={(event) => {
-                  if (showManageIndicators) {
-                    setShowManageIndicators(false);
-                    setMenuPosition(null);
-                  } else {
-                    setShowManageDrawings(false);
-                    setShowManageIndicators(true);
-                    positionManagementMenu(event, 360);
-                  }
-                }}
-                className="min-h-10 rounded border border-gray-600 bg-gray-800 px-3 py-2 text-xs text-gray-100 hover:bg-gray-700"
-                aria-expanded={showManageIndicators}
-                aria-controls="manage-indicators-menu"
+                onClick={() => setShowIndicatorModal(true)}
+                className="min-h-9 rounded-lg bg-sky-500 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
               >
-                Manage indicators
+                + Indicator
               </button>
-              {showManageIndicators && (
-                <div
-                  id="manage-indicators-menu"
-                  role="region"
-                  aria-label="Manage indicators"
-                  className="bg-[#071017] border border-gray-700 rounded p-2 text-xs text-gray-200"
-                  style={{
-                    position: menuPosition ? 'fixed' : 'absolute',
-                    top: menuPosition?.top ?? '100%',
-                    right: menuPosition?.right ?? 0,
-                    marginTop: menuPosition ? 0 : '8px',
-                    width: menuPosition?.width ?? 'min(360px, calc(100vw - 32px))',
-                    zIndex: 10002,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    if (showManageIndicators) {
+                      setShowManageIndicators(false);
+                      setMenuPosition(null);
+                    } else {
+                      setShowManageDrawings(false);
+                      setShowManageIndicators(true);
+                      positionManagementMenu(event, 360);
+                    }
                   }}
+                  className="min-h-9 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+                  aria-expanded={showManageIndicators}
+                  aria-controls="manage-indicators-menu"
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <strong className="text-sm">Indicators</strong>
-                    <div>
-                      <button type="button" onClick={() => { setShowManageIndicators(false); setMenuPosition(null); }} className="min-h-9 rounded px-2 py-1 hover:bg-gray-700">Close</button>
+                  Indicators <span className="ml-1 text-slate-500">{activeIndicators.length}</span>
+                </button>
+                {showManageIndicators && (
+                  <div
+                    id="manage-indicators-menu"
+                    role="region"
+                    aria-label="Manage indicators"
+                    className="rounded-xl border border-white/[0.1] bg-[#0c1520] p-3 text-xs text-slate-200 shadow-2xl shadow-black/60"
+                    style={{
+                      position: menuPosition ? "fixed" : "absolute",
+                      top: menuPosition?.top ?? "100%",
+                      right: menuPosition?.right ?? 0,
+                      marginTop: menuPosition ? 0 : "8px",
+                      width: menuPosition?.width ?? "min(360px, calc(100vw - 32px))",
+                      maxHeight: "min(380px, calc(100dvh - 120px))",
+                      overflowY: "auto",
+                      zIndex: 10002,
+                    }}
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <strong className="text-xs font-semibold text-white">Active indicators</strong>
+                      <button type="button" onClick={() => { setShowManageIndicators(false); setMenuPosition(null); }} className="rounded-md px-2 py-1 text-[10px] text-slate-500 hover:bg-white/[0.06] hover:text-white">Close</button>
+                    </div>
+                    {activeIndicators.length === 0 && <div className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-[11px] text-slate-500">No indicators added yet</div>}
+                    <div className="flex flex-col gap-1.5">
+                      {activeIndicators.map((indicator) => (
+                        <div key={indicator.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-white/[0.05] bg-white/[0.025] p-2.5">
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-semibold text-slate-200">{indicator.name} {indicator.defaultParams ? `(${Object.values(indicator.defaultParams).join(", ")})` : ""}</div>
+                            <div className="mt-0.5 truncate text-[10px] text-slate-500">{indicator.description || indicator.id}</div>
+                          </div>
+                          <button type="button" onClick={() => { try { removeIndicator(indicator.id); } catch (error) { console.warn(error); } }} className="shrink-0 rounded-md px-2 py-1.5 text-[10px] font-medium text-rose-300 hover:bg-rose-400/10">Remove</button>
+                        </div>
+                      ))}
                     </div>
                   </div>
+                )}
+              </div>
 
-                  <div style={{ maxHeight: 260, overflow: "auto" }}>
-                    {activeIndicators.length === 0 && <div className="text-gray-400">No indicators added</div>}
-                    {activeIndicators.map(ind => (
-                      <div key={ind.id} className="flex items-center justify-between bg-[#0b1114] p-1 rounded mb-1">
-                        <div>
-                          <div className="text-xs font-medium">{ind.name} {ind.defaultParams ? `(${Object.values(ind.defaultParams).join(',')})` : ''}</div>
-                          <div className="text-[10px] text-gray-400">{ind.description || ind.id}</div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => {
-                              try { removeIndicator(ind.id); } catch (e) { console.warn(e); }
-                            }}
-                            className="min-h-9 rounded px-2 py-1 text-red-300 hover:bg-red-600/10"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={(event) => {
-                  if (showManageDrawings) {
-                    setShowManageDrawings(false);
-                    setMenuPosition(null);
-                  } else {
-                    setShowManageIndicators(false);
-                    setShowManageDrawings(true);
-                    positionManagementMenu(event, 320);
-                  }
-                }}
-                className="min-h-10 rounded border border-gray-600 bg-gray-800 px-3 py-2 text-xs text-gray-100 hover:bg-gray-700"
-                aria-expanded={showManageDrawings}
-                aria-controls="manage-drawings-menu"
-              >
-                Manage drawings
-              </button>
-              {showManageDrawings && (
-                <div
-                  id="manage-drawings-menu"
-                  role="region"
-                  aria-label="Manage drawings"
-                  className="bg-[#071017] border border-gray-700 rounded p-2 text-xs text-gray-200"
-                  style={{
-                    position: menuPosition ? 'fixed' : 'absolute',
-                    top: menuPosition?.top ?? '100%',
-                    right: menuPosition?.right ?? 0,
-                    marginTop: menuPosition ? 0 : '8px',
-                    width: menuPosition?.width ?? 'min(320px, calc(100vw - 32px))',
-                    zIndex: 10002,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    if (showManageDrawings) {
+                      setShowManageDrawings(false);
+                      setMenuPosition(null);
+                    } else {
+                      setShowManageIndicators(false);
+                      setShowManageDrawings(true);
+                      positionManagementMenu(event, 320);
+                    }
                   }}
+                  className="min-h-9 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+                  aria-expanded={showManageDrawings}
+                  aria-controls="manage-drawings-menu"
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <strong className="text-sm">Drawings</strong>
-                    <div>
-                      <button type="button" onClick={() => clearAllDrawings()} className="min-h-9 rounded px-2 py-1 text-red-300 hover:bg-red-600/10">Clear all</button>
-                      <button type="button" onClick={() => { setShowManageDrawings(false); setMenuPosition(null); }} className="ml-2 min-h-9 rounded px-2 py-1 hover:bg-gray-700">Close</button>
+                  Drawings <span className="ml-1 text-slate-500">{drawings.length}</span>
+                </button>
+                {showManageDrawings && (
+                  <div
+                    id="manage-drawings-menu"
+                    role="region"
+                    aria-label="Manage drawings"
+                    className="rounded-xl border border-white/[0.1] bg-[#0c1520] p-3 text-xs text-slate-200 shadow-2xl shadow-black/60"
+                    style={{
+                      position: menuPosition ? "fixed" : "absolute",
+                      top: menuPosition?.top ?? "100%",
+                      right: menuPosition?.right ?? 0,
+                      marginTop: menuPosition ? 0 : "8px",
+                      width: menuPosition?.width ?? "min(320px, calc(100vw - 32px))",
+                      maxHeight: "min(380px, calc(100dvh - 120px))",
+                      overflowY: "auto",
+                      zIndex: 10002,
+                    }}
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <strong className="text-xs font-semibold text-white">Saved drawings</strong>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={clearAllDrawings} className="rounded-md px-2 py-1 text-[10px] text-rose-300 hover:bg-rose-400/10">Clear all</button>
+                        <button type="button" onClick={() => { setShowManageDrawings(false); setMenuPosition(null); }} className="rounded-md px-2 py-1 text-[10px] text-slate-500 hover:bg-white/[0.06] hover:text-white">Close</button>
+                      </div>
+                    </div>
+                    {drawings.length === 0 && <div className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-[11px] text-slate-500">No drawings saved</div>}
+                    <div className="flex flex-col gap-1.5">
+                      {drawings.map((drawing) => (
+                        <div key={drawing.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-white/[0.05] bg-white/[0.025] p-2.5">
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-semibold text-slate-200">{drawing.type}</div>
+                            <div className="mt-0.5 truncate font-mono text-[9px] text-slate-600">ID: {drawing.id}</div>
+                          </div>
+                          <button type="button" onClick={() => removeDrawing(drawing.id)} className="shrink-0 rounded-md px-2 py-1.5 text-[10px] font-medium text-rose-300 hover:bg-rose-400/10">Remove</button>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                  <div style={{ maxHeight: 260, overflow: "auto" }}>
-                    {drawings.length === 0 && <div className="text-gray-400">No drawings</div>}
-                    {drawings.map(d => (
-                      <div key={d.id} className="flex items-center justify-between bg-[#0b1114] p-1 rounded mb-1">
-                        <div>
-                          <div className="text-xs">{d.type}</div>
-                          <div className="text-[10px] text-gray-400">id: {d.id}</div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button type="button" onClick={() => removeDrawing(d.id)} className="min-h-9 rounded px-2 py-1 text-red-300 hover:bg-red-600/10">Delete</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Container اصلی با فضای کافی برای indicator panels */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-auto p-2">
-        {/* چارت اصلی */}
-        <div className="relative min-h-[320px] min-w-0 flex-1">
-          <div ref={containerRef} className="absolute inset-0" />
+      {/* The price chart owns the main space; indicator panes live in their own dock below it. */}
+      <div className="tv-chart-main flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:gap-3 sm:p-3">
+        <div className="tv-chart-plot relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-white/[0.055] bg-[#080e15]">
+          <div ref={containerRef} className="tv-chart-canvas absolute inset-0 min-w-0" />
           <svg
             ref={svgRef}
-            className="absolute inset-0"
+            className="tv-chart-draw-layer absolute inset-0"
             width="100%"
             height="100%"
             preserveAspectRatio="none"
-            style={{ zIndex: 20, pointerEvents: activeTool ? "auto" : "none", cursor: activeTool ? "crosshair" : undefined }}
+            style={{ zIndex: 20, pointerEvents: activeTool ? "auto" : "none", cursor: activeTool ? "crosshair" : undefined, touchAction: activeTool ? "none" : "pan-y" }}
           >
             {activeTool && (
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                fill="transparent"
-                style={{ pointerEvents: "all" }}
-              />
+              <rect x="0" y="0" width="100%" height="100%" fill="transparent" style={{ pointerEvents: "all" }} />
             )}
             {renderDrawings()}
           </svg>
         </div>
-
+        <div
+          ref={indicatorDockRef}
+          className="tv-chart-indicators"
+          aria-label="Indicator charts"
+        />
       </div>
-    </div>
+    </section>
   );
 }

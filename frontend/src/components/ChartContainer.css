@@ -1,0 +1,476 @@
+/* TradingView Mini — chart workspace skin */
+/* Allow the application document to grow and scroll instead of locking the viewport. */
+html,
+body,
+#root {
+  min-height: 100dvh;
+  height: auto !important;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+}
+
+.tvmini-shell {
+  min-height: 100dvh;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.tv-chart-shell {
+  --chart-bg: #07111b;
+  --chart-panel: #0b1723;
+  --chart-line: rgba(148, 163, 184, 0.11);
+  --chart-text: #d9e4ef;
+  --chart-muted: #8193a7;
+  isolation: isolate;
+  background:
+    radial-gradient(1100px 360px at 50% -180px, rgba(28, 116, 153, 0.16), transparent 68%),
+    linear-gradient(160deg, #0b1723 0%, #08111b 58%, #07101a 100%);
+  border-color: rgba(148, 163, 184, 0.13);
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.tv-chart-header {
+  background:
+    radial-gradient(850px 220px at 12% 0%, rgba(14, 165, 233, 0.09), transparent 60%),
+    linear-gradient(180deg, rgba(13, 27, 41, 0.98), rgba(9, 19, 30, 0.98));
+  border-color: rgba(148, 163, 184, 0.10);
+}
+
+.tv-chart-stats {
+  align-self: stretch;
+}
+
+.tv-chart-stat {
+  min-width: 0;
+  min-height: 64px;
+  border-color: rgba(148, 163, 184, 0.11);
+  background: linear-gradient(145deg, rgba(6, 16, 26, 0.94), rgba(10, 24, 37, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.tv-chart-stat:hover {
+  border-color: rgba(125, 211, 252, 0.22);
+}
+
+.tv-chart-stat p {
+  color: #71869c !important;
+  letter-spacing: 0.13em;
+}
+
+.tv-chart-stat > div {
+  font-size: clamp(12px, 1.2vw, 14px);
+  letter-spacing: -0.025em;
+}
+
+.tv-chart-toolbar-row {
+  border-color: rgba(148, 163, 184, 0.09);
+}
+
+.tv-chart-tools-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+  overscroll-behavior-x: contain;
+}
+
+.tv-chart-tools-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.tv-chart-tools-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tv-chart-tools-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+}
+
+.tv-chart-actions > button,
+.tv-chart-actions > div > button {
+  min-height: 38px;
+  border-radius: 10px;
+  white-space: nowrap;
+  transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.tv-chart-actions > button:active,
+.tv-chart-actions > div > button:active {
+  transform: translateY(1px);
+}
+
+.tv-chart-actions > button:first-child {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  box-shadow: 0 5px 18px rgba(2, 132, 199, 0.17);
+}
+
+.tv-chart-actions > button:first-child:hover {
+  background: linear-gradient(135deg, #0ea5e9, #0284c7);
+}
+
+.tv-chart-shell {
+  /* Keep the full chart stack in normal document flow. */
+  display: flex;
+  flex: 0 0 auto !important;
+  flex-direction: column;
+  width: 100%;
+  height: auto !important;
+  min-height: 900px !important;
+  overflow: hidden;
+}
+
+.tv-chart-workspace {
+  min-width: 0;
+  min-height: 0;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.tv-chart-workspace > div {
+  width: 100%;
+  min-width: 0;
+  height: auto !important;
+}
+
+.tv-chart-main {
+  display: flex;
+  flex: 0 0 auto !important;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible !important;
+  background: transparent;
+}
+
+/* The price chart always gets a large, explicit height; indicators cannot shrink it. */
+.tv-chart-shell > .tv-chart-main > .tv-chart-plot {
+  position: relative;
+  display: block;
+  flex: 0 0 auto !important;
+  width: 100%;
+  height: clamp(560px, 68vh, 760px) !important;
+  min-height: 560px !important;
+  border-color: rgba(125, 148, 171, 0.13);
+  border-radius: 15px;
+  background:
+    radial-gradient(650px 260px at 45% 0%, rgba(17, 70, 96, 0.10), transparent 72%),
+    #07111b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025), 0 12px 38px rgba(0, 0, 0, 0.16);
+  contain: layout paint;
+}
+
+.tv-chart-indicators {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible !important;
+  padding: 0 2px 2px 0;
+}
+
+.tv-chart-indicators:empty {
+  display: none;
+}
+
+.tv-chart-indicators > .indicator-panel {
+  display: block !important;
+  position: relative;
+  flex: 0 0 220px !important;
+  width: 100% !important;
+  height: 220px !important;
+  min-height: 220px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(125, 148, 171, 0.14) !important;
+  border-radius: 12px !important;
+  background: #07111b !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.tv-chart-indicators > .indicator-panel .indicator-legend {
+  max-width: calc(100% - 18px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  backdrop-filter: blur(10px);
+}
+
+.tv-chart-canvas,
+.tv-chart-draw-layer {
+  width: 100%;
+  height: 100%;
+}
+
+.tv-chart-canvas {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.tv-chart-canvas > div,
+.tv-chart-canvas canvas {
+  display: block;
+}
+
+.tv-chart-draw-layer {
+  overflow: visible;
+}
+
+.tv-chart-workspace {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.34) transparent;
+  overscroll-behavior: contain;
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.38) #080d13;
+}
+
+html::-webkit-scrollbar {
+  width: 10px;
+}
+
+html::-webkit-scrollbar-track {
+  background: #080d13;
+}
+
+html::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.38);
+  border-radius: 999px;
+}
+
+.tv-chart-shell button:focus-visible,
+.tv-chart-shell input:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.8);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .tv-chart-shell {
+    border-radius: 14px;
+  }
+
+  .tv-chart-header {
+    padding: 12px;
+  }
+
+  .tv-chart-stat {
+    min-height: 60px;
+    padding: 9px 10px;
+  }
+
+  .tv-chart-toolbar-row {
+    gap: 10px;
+  }
+
+  .tv-chart-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .tv-chart-actions > button,
+  .tv-chart-actions > div,
+  .tv-chart-actions > div > button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tv-chart-actions > div > button {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-chart-shell {
+    min-height: 720px !important;
+  }
+
+  .tv-chart-shell > .tv-chart-main > .tv-chart-plot {
+    height: clamp(440px, 58vh, 580px) !important;
+    min-height: 440px !important;
+    border-radius: 12px;
+  }
+
+  .tv-chart-indicators > .indicator-panel {
+    flex-basis: 190px !important;
+    height: 190px !important;
+    min-height: 190px !important;
+  }
+
+  .tv-chart-main {
+    padding: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .tv-chart-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tv-chart-actions {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .tv-chart-actions > button,
+  .tv-chart-actions > div > button {
+    padding-left: 7px;
+    padding-right: 7px;
+    font-size: 10px;
+  }
+
+  .tv-chart-shell > .tv-chart-main > .tv-chart-plot {
+    height: 400px !important;
+    min-height: 400px !important;
+  }
+
+  .tv-chart-indicators > .indicator-panel {
+    flex-basis: 180px !important;
+    height: 180px !important;
+    min-height: 180px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-chart-shell *,
+  .tv-chart-shell *::before,
+  .tv-chart-shell *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tv-drawing-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.tv-drawing-tools__caption {
+  flex: 0 0 auto;
+  color: #647b91;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.17em;
+}
+
+.tv-drawing-tools__track {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.13);
+  border-radius: 12px;
+  background: rgba(3, 11, 19, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.tv-drawing-tool {
+  display: inline-flex;
+  min-width: 42px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #91a4b8;
+  background: transparent;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease, transform 150ms ease;
+}
+
+.tv-drawing-tool:hover {
+  color: #e2edf7;
+  background: rgba(148, 163, 184, 0.09);
+}
+
+.tv-drawing-tool:active {
+  transform: translateY(1px);
+}
+
+.tv-drawing-tool.is-active {
+  color: #e0f2fe;
+  border-color: rgba(56, 189, 248, 0.33);
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.32), rgba(2, 132, 199, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.06), 0 4px 14px rgba(2, 132, 199, 0.10);
+}
+
+.tv-drawing-tool__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.tv-drawing-tool__label {
+  color: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.tv-drawing-tools__active {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: #bae6fd;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.tv-drawing-tools__dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.10);
+}
+
+.tv-drawing-tools__hint {
+  color: #647b91;
+  font-size: 9px;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .tv-drawing-tools {
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .tv-drawing-tools__caption {
+    display: none;
+  }
+
+  .tv-drawing-tools__track {
+    gap: 3px;
+  }
+
+  .tv-drawing-tool {
+    min-width: 40px;
+    min-height: 38px;
+    padding: 0 7px;
+  }
+
+  .tv-drawing-tool__label {
+    font-size: 9px;
+  }
+
+  .tv-drawing-tools__active {
+    display: none;
+  }
+}
