@@ -1,10 +1,18 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import "../tradingview-mini.css";
+import { FaChartLine, FaStickyNote, FaListUl } from "react-icons/fa";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import ChartContainer from "../components/ChartContainer";
 import NotesPanel from "../components/NotesPanel";
 import IntervalSelector from "../components/IntervalSelector";
 import SymbolPicker from "../components/SymbolPicker";
+
+const PANELS = [
+  { id: "chart", label: "Chart", icon: FaChartLine },
+  { id: "watchlist", label: "Watchlist", icon: FaListUl },
+  { id: "notes", label: "Notes", icon: FaStickyNote },
+];
 
 export default function Dashboard() {
   const [market, setMarket] = useState("crypto");
@@ -13,47 +21,68 @@ export default function Dashboard() {
   const [activePrice, setActivePrice] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("chart");
-
   const [searchOpen, setSearchOpen] = useState(false);
   const searchButtonRef = useRef(null);
 
-  const selectPanel = (panel) => {
-    if (panel !== activePanel) {
-      window.dispatchEvent(new CustomEvent("tvmini:tool:selected", { detail: { tool: null } }));
-    }
-    setActivePanel(panel);
-  };
+  const clearDrawingTool = useCallback(() => {
+    window.dispatchEvent(
+      new CustomEvent("tvmini:tool:selected", { detail: { tool: null } })
+    );
+  }, []);
 
-  const handleSelect = (type, sym) => {
-    window.dispatchEvent(new CustomEvent("tvmini:tool:selected", { detail: { tool: null } }));
+  const selectPanel = useCallback((panel) => {
+    setActivePanel(panel);
+    clearDrawingTool();
+  }, [clearDrawingTool]);
+
+  const handleSelect = useCallback((type, nextSymbol) => {
+    clearDrawingTool();
     setMarket(type);
-    setSymbol(sym);
+    setSymbol(nextSymbol);
     setActivePrice(null);
     setActivePanel("chart");
     setSearchOpen(false);
-  };
+  }, [clearDrawingTool]);
 
-  // بستن sidebar با Escape
+  const toggleWorkspaceNavigation = useCallback(() => {
+    if (window.matchMedia("(min-width: 1536px)").matches) {
+      setSidebarOpen((isOpen) => !isOpen);
+      return;
+    }
+    selectPanel(activePanel === "watchlist" ? "chart" : "watchlist");
+  }, [activePanel, selectPanel]);
+
   useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape" && sidebarOpen) setSidebarOpen(false);
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        if (searchOpen) setSearchOpen(false);
+        else if (activePanel !== "chart") setActivePanel("chart");
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sidebarOpen]);
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activePanel, searchOpen]);
+
+  const marketLabel = market === "forex" ? "FOREX" : "CRYPTO";
+  const formattedPrice = Number.isFinite(activePrice)
+    ? activePrice.toLocaleString(undefined, { maximumFractionDigits: 6 })
+    : null;
 
   return (
-    <div className="min-h-dvh w-full max-w-full flex flex-col overflow-x-hidden bg-[#0a0e12] text-gray-100 rtl">
+    <div className="tvmini-shell flex min-h-dvh w-full flex-col overflow-visible bg-[#080d13] text-slate-100 selection:bg-sky-500/30" dir="ltr">
       <Header
         searchButtonRef={searchButtonRef}
-        onToggleSidebar={() => {
-          if (window.matchMedia("(min-width: 1024px)").matches) {
-            setSidebarOpen((isOpen) => !isOpen);
-          } else {
-            selectPanel(activePanel === "watchlist" ? "chart" : "watchlist");
-          }
-        }}
+        onToggleSidebar={toggleWorkspaceNavigation}
         onOpenSearch={() => setSearchOpen(true)}
+        symbol={symbol}
+        market={market}
+        activePrice={formattedPrice}
       />
 
       <SymbolPicker
@@ -64,52 +93,75 @@ export default function Dashboard() {
         selectedMarket={market}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-800 bg-[#0c131a] px-3 py-2 text-sm sm:px-4">
-        <div className="min-w-0 text-gray-300">
-          <strong className="font-semibold text-white">{symbol}</strong>{" "}
-          <span className="text-xs text-gray-400">• {market}</span>
+      <section className="relative z-10 flex shrink-0 flex-col gap-3 border-b border-white/[0.06] bg-[#0b121b] px-3 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/10 text-sky-300">
+              <FaChartLine className="text-base" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h1 className="truncate text-base font-semibold tracking-wide text-white sm:text-lg">{symbol}</h1>
+                <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[10px] font-semibold tracking-[0.16em] text-slate-400">
+                  {marketLabel}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">Market overview <span className="px-1 text-slate-700">/</span> {interval.toUpperCase()} timeframe</p>
+            </div>
+          </div>
+          {formattedPrice && (
+            <div className="shrink-0 text-right lg:hidden">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Live price</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-emerald-400">{formattedPrice}</p>
+            </div>
+          )}
         </div>
-        <div className="w-full min-w-0 sm:w-auto">
+
+        <div className="min-w-0 lg:max-w-[560px] lg:flex-1">
           <IntervalSelector value={interval} onChange={setInterval} />
         </div>
-      </div>
+      </section>
 
-      <nav aria-label="Workspace panels" className="grid grid-cols-3 gap-1 border-b border-gray-800 bg-[#0b0f14] p-2 lg:hidden">
-        {[
-          ["chart", "Chart"],
-          ["watchlist", "Watchlist"],
-          ["notes", "Notes"],
-        ].map(([panel, label]) => (
-          <button
-            key={panel}
-            type="button"
-            aria-pressed={activePanel === panel}
-            onClick={() => selectPanel(panel)}
-            className={`min-h-11 rounded px-3 py-2 text-sm ${activePanel === panel ? "border border-sky-400 bg-[#14212b] text-white" : "border border-gray-700 bg-[#0b0f14] text-gray-300 hover:bg-gray-800"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <nav aria-label="Workspace panels" className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/[0.06] bg-[#090f16] p-2 2xl:hidden">
+        {PANELS.map(({ id, label, icon: Icon }) => {
+          const selected = activePanel === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => selectPanel(id)}
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors sm:text-sm ${selected
+                ? "border-sky-400/30 bg-sky-400/10 text-sky-200 shadow-[inset_0_0_0_1px_rgba(56,189,248,0.05)]"
+                : "border-transparent bg-white/[0.025] text-slate-400 hover:bg-white/[0.06] hover:text-slate-200"
+              }`}
+            >
+              <Icon className="text-sm" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
       </nav>
-      <div className="flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
-        <div
-          className={`${activePanel === "watchlist" ? "flex" : "hidden"} ${sidebarOpen ? "lg:flex lg:w-56" : "lg:hidden"} w-full min-w-0 flex-none overflow-hidden border-r border-gray-800 bg-[#0b1016]`}
-        >
-          <div className="h-full w-full min-w-0">
-            <Sidebar
-              onSelectSymbol={handleSelect}
-              activeSymbol={symbol}
-              activeMarket={market}
-              activePrice={activePrice}
-              onOpenSearch={() => setSearchOpen(true)}
-            />
-          </div>
-        </div>
 
-        <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          <div
-            className={`${activePanel === "chart" ? "flex" : "hidden"} lg:flex min-h-0 min-w-0 flex-1 flex-col p-2 sm:p-3`}
-          >
+      <div className="flex min-w-0 flex-1 items-stretch overflow-visible">
+        <aside
+          aria-label="Watchlist panel"
+          className={`${activePanel === "watchlist" ? "flex" : "hidden"} ${sidebarOpen ? "2xl:flex" : "2xl:hidden"} w-full min-w-0 shrink-0 overflow-hidden border-r border-white/[0.06] bg-[#0a1119] 2xl:w-[248px]`}
+        >
+          <Sidebar
+            onSelectSymbol={handleSelect}
+            activeSymbol={symbol}
+            activeMarket={market}
+            activePrice={activePrice}
+            onOpenSearch={() => setSearchOpen(true)}
+          />
+        </aside>
+
+        <main
+          aria-label="Chart workspace"
+          className={`tv-chart-workspace ${activePanel === "chart" ? "flex" : "hidden"} 2xl:flex min-w-0 flex-1 overflow-visible bg-[#080d13]`}
+        >
+          <div className="min-w-0 w-full flex-1 p-2 sm:p-3 lg:p-4">
             <ChartContainer
               marketType={market}
               symbol={symbol}
@@ -118,13 +170,14 @@ export default function Dashboard() {
               key={`${market}-${symbol}-${interval}`}
             />
           </div>
-
-          <div
-            className={`${activePanel === "notes" ? "flex" : "hidden"} lg:flex min-h-0 w-full min-w-0 flex-1 flex-col border-l border-gray-800 bg-[#0b0f14] lg:w-72 lg:flex-none xl:w-80`}
-          >
-            <NotesPanel activeSymbol={symbol} />
-          </div>
         </main>
+
+        <aside
+          aria-label="Notes panel"
+          className={`${activePanel === "notes" ? "flex" : "hidden"} 2xl:flex w-full min-w-0 shrink-0 overflow-hidden border-l border-white/[0.06] bg-[#0a1119] 2xl:w-[310px]`}
+        >
+          <NotesPanel activeSymbol={symbol} />
+        </aside>
       </div>
     </div>
   );
