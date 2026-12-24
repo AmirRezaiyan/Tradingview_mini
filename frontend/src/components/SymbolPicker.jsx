@@ -14,6 +14,7 @@ const CURATED_CRYPTO_SYMBOLS = [
   "XRPUSDT",
   "DOGEUSDT",
   "LTCUSDT",
+  "XNOUSDT",
   "MATICUSDT",
   "DOTUSDT",
 ];
