@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  calculateRSI,
+  calculateStochastic,
+  calculateVWAP,
+} from "../src/components/indicators.js";
+
+function candlesFromCloses(closes, volume = 1) {
+  return closes.map((close, index) => ({
+    time: 1_700_000_000 + index * 60,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    ...(volume == null ? {} : { volume }),
+  }));
+}
+
+test("RSI returns a neutral value for a flat price series", () => {
+  const values = calculateRSI(candlesFromCloses(Array(20).fill(100)), 14);
+
+  assert.equal(values[14].value, 50);
+  assert.ok(values.every(({ value }) => value === null || Number.isFinite(value)));
+});
+
+test("RSI returns 100 for only gains and 0 for only losses", () => {
+  const rising = calculateRSI(candlesFromCloses(Array.from({ length: 16 }, (_, i) => 100 + i)), 14);
+  const falling = calculateRSI(candlesFromCloses(Array.from({ length: 16 }, (_, i) => 100 - i)), 14);
+
+  assert.equal(rising[14].value, 100);
+  assert.equal(falling[14].value, 0);
+});
+
+test("RSI values remain finite and within the 0-100 range", () => {
+  const values = calculateRSI(candlesFromCloses([10, 11, 10, 12, 11, 13, 12, 14]), 2);
+  const validValues = values.map(({ value }) => value).filter((value) => value !== null);
+
+  assert.ok(validValues.length > 0);
+  assert.ok(validValues.every((value) => Number.isFinite(value) && value >= 0 && value <= 100));
+});
+
+test("Stochastic uses a neutral value for a flat high/low range", () => {
+  const { k, d } = calculateStochastic(candlesFromCloses(Array(8).fill(100)), 3, 2);
+
+  assert.ok(k.length > 0);
+  assert.ok(d.length > 0);
+  assert.ok(k.every(({ value }) => value === 50));
+  assert.ok(d.every(({ value }) => value === 50));
+});
+
+test("VWAP returns no values when candle volume is unavailable", () => {
+  assert.deepEqual(calculateVWAP(candlesFromCloses([10, 20], null)), []);
+});
+
+test("VWAP weights typical prices using the supplied volume", () => {
+  const candles = [
+    { time: 1, high: 12, low: 8, close: 10, volume: 1 },
+    { time: 2, high: 22, low: 18, close: 20, volume: 3 },
+  ];
+  const values = calculateVWAP(candles);
+
+  assert.equal(values.length, 2);
+  assert.equal(values[0].value, 10);
+  assert.equal(values[1].value, 17.5);
+});

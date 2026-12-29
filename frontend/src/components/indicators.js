@@ -62,6 +62,15 @@ export function calculateEMA(candles, period = 20) {
   return result;
 }
 
+function calculateRSIValue(avgGain, avgLoss) {
+  if (avgGain === 0 && avgLoss === 0) return 50;
+  if (avgLoss === 0) return 100;
+  if (avgGain === 0) return 0;
+
+  const relativeStrength = avgGain / avgLoss;
+  return 100 - (100 / (1 + relativeStrength));
+}
+
 /**
  * Calculate Relative Strength Index (RSI)
  */
@@ -88,9 +97,8 @@ export function calculateRSI(candles, period = 14) {
   let avgGain = gains / period;
   let avgLoss = losses / period;
   
-  // محاسبه RSI اولیه
-  let rs = avgGain / avgLoss;
-  let rsi = 100 - (100 / (1 + rs));
+  // A flat window has no gains or losses, so use the neutral RSI value.
+  let rsi = calculateRSIValue(avgGain, avgLoss);
   
   result.push({
     time: candles[period].time,
@@ -106,8 +114,7 @@ export function calculateRSI(candles, period = 14) {
     avgGain = (avgGain * (period - 1) + gain) / period;
     avgLoss = (avgLoss * (period - 1) + loss) / period;
     
-    rs = avgGain / avgLoss;
-    rsi = 100 - (100 / (1 + rs));
+    rsi = calculateRSIValue(avgGain, avgLoss);
     
     result.push({
       time: candles[i].time,
@@ -139,7 +146,7 @@ export function calculateMACD(candles, fastPeriod = 12, slowPeriod = 26, signalP
     const fastValue = fastEMA[i + startIndex]?.value;
     const slowValue = slowEMA[i]?.value;
     
-    if (fastValue && slowValue) {
+    if (fastValue !== null && fastValue !== undefined && slowValue !== null && slowValue !== undefined) {
       macdLine.push({
         time: slowEMA[i].time,
         value: fastValue - slowValue,
@@ -240,30 +247,44 @@ export function calculateBollingerBands(candles, period = 20, stdDev = 2) {
  * Note: Requires volume data
  */
 export function calculateVWAP(candles) {
-  if (!candles || candles.length === 0) {
-    console.warn("No candles for VWAP calculation");
-    return [];
-  }
+  if (!Array.isArray(candles) || candles.length === 0) return [];
+
+  // VWAP is not meaningful when the data provider does not supply volume.
+  // Do not silently substitute a volume of 1 and return a misleading average.
+  const hasValidVolume = candles.every((candle) => {
+    const volume = Number(candle?.volume);
+    return candle?.volume !== null
+      && candle?.volume !== undefined
+      && Number.isFinite(volume)
+      && volume >= 0;
+  });
+  if (!hasValidVolume) return [];
 
   const result = [];
   let cumulativePV = 0;
   let cumulativeVolume = 0;
-  
-  for (let i = 0; i < candles.length; i++) {
-    const typical = (candles[i].high + candles[i].low + candles[i].close) / 3;
-    const volume = candles[i].volume || 1; // استفاده از حجم 1 اگر موجود نبود
-    
-    cumulativePV += typical * volume;
+
+  for (const candle of candles) {
+    const high = Number(candle.high);
+    const low = Number(candle.low);
+    const close = Number(candle.close);
+    const volume = Number(candle.volume);
+    if (![high, low, close].every(Number.isFinite)) return [];
+
+    const typicalPrice = (high + low + close) / 3;
+    cumulativePV += typicalPrice * volume;
     cumulativeVolume += volume;
-    
-    const vwap = cumulativePV / cumulativeVolume;
-    
+
+    // A zero-volume prefix has no defined VWAP; start emitting once
+    // the first positive volume has been observed.
+    if (cumulativeVolume === 0) continue;
+
     result.push({
-      time: candles[i].time,
-      value: vwap,
+      time: candle.time,
+      value: cumulativePV / cumulativeVolume,
     });
   }
-  
+
   return result;
 }
 
@@ -289,7 +310,10 @@ export function calculateStochastic(candles, kPeriod = 14, dPeriod = 3) {
     }
     
     const current = candles[i].close;
-    const k = ((current - lowest) / (highest - lowest)) * 100;
+    // A flat high/low range has no price position; use a neutral reading.
+    const k = highest === lowest
+      ? 50
+      : ((current - lowest) / (highest - lowest)) * 100;
     
     kLine.push({
       time: candles[i].time,
