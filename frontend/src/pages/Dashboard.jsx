@@ -19,6 +19,7 @@ export default function Dashboard() {
   const [symbol, setSymbol] = useState("BTCUSDT");
   const [interval, setInterval] = useState("1h");
   const [activePrice, setActivePrice] = useState(null);
+  const [activeIndicators, setActiveIndicators] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("chart");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -167,6 +168,8 @@ export default function Dashboard() {
               symbol={symbol}
               interval={interval}
               onLivePrice={setActivePrice}
+              activeIndicators={activeIndicators}
+              onActiveIndicatorsChange={setActiveIndicators}
               key={`${market}-${symbol}-${interval}`}
             />
           </div>
