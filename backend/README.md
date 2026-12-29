@@ -56,7 +56,7 @@ Invalid client parameters return HTTP 400. Provider timeouts return 504; rate li
 
 ## Shared notes API
 
-- `GET /api/notes/` lists all shared notes; `?symbol=BTCUSDT` filters by symbol. Each result includes `is_owner`.
+- `GET /api/notes/` lists shared notes with limit/offset pagination (`count`, `next`, `previous`, and `results`); `?symbol=BTCUSDT` filters by symbol. Each result includes `is_owner`. The default page size is 50 and the maximum is 100; use `limit` and `offset` to request subsequent pages.
 - `POST /api/notes/` creates a note with `symbol` and `content` and requires an `X-Note-Owner-Token` header containing 64 hexadecimal characters.
 - `GET`, `PATCH`, `PUT`, and `DELETE /api/notes/{id}/` are restricted to the note owner and require the same header.
 

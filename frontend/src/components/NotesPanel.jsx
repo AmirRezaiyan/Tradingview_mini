@@ -6,14 +6,21 @@ function requestErrorMessage(error, fallback) {
   return typeof message === "string" && message.trim() ? message : fallback;
 }
 
+const NOTES_PAGE_SIZE = 50;
+
 function parseNotesResponse(data) {
-  if (!Array.isArray(data) || data.some((note) => (
+  const results = Array.isArray(data) ? data : data?.results;
+  if (!Array.isArray(results) || results.some((note) => (
     !note || typeof note !== "object" || note.id == null ||
     typeof note.symbol !== "string" || typeof note.content !== "string"
   ))) {
     throw new Error("The notes response did not contain a valid note list.");
   }
-  return data;
+
+  return {
+    results,
+    hasMore: !Array.isArray(data) && Boolean(data.next),
+  };
 }
 
 export default function NotesPanel({ symbol, activeSymbol }) {
@@ -23,6 +30,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const mountedRef = useRef(false);
   const loadedSymbolRef = useRef(currentSymbol);
   const createPendingRef = useRef(false);
+  const loadingMoreRef = useRef(false);
   const updatePendingRef = useRef(false);
   const deletingIdsRef = useRef(new Set());
 
@@ -30,6 +38,9 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const [notesSymbol, setNotesSymbol] = useState(currentSymbol);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [editText, setEditText] = useState("");
@@ -53,10 +64,14 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       if (!currentSymbol) {
         setNotes([]);
         setNotesSymbol("");
+        setNextOffset(0);
+        setHasMore(false);
         setEditingNoteId(null);
         setEditText("");
         setText("");
         loadedSymbolRef.current = "";
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
         setError("");
         setLoadFailed(false);
         setLoading(false);
@@ -64,6 +79,8 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       }
       if (loadedSymbolRef.current !== currentSymbol) {
         setNotes([]);
+        setNextOffset(0);
+        setHasMore(false);
         setEditingNoteId(null);
         setEditText("");
         setText("");
@@ -73,11 +90,13 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       setError("");
       setLoadFailed(false);
       try {
-        const res = await api.listNotes(currentSymbol);
-        const scopedNotes = parseNotesResponse(res.data);
+        const res = await api.listNotes(currentSymbol, NOTES_PAGE_SIZE, 0);
+        const page = parseNotesResponse(res.data);
         if (!cancelled) {
-          setNotes(scopedNotes);
+          setNotes(page.results);
           setNotesSymbol(currentSymbol);
+          setNextOffset(page.results.length);
+          setHasMore(page.hasMore && page.results.length > 0);
         }
       } catch (err) {
         console.error("Failed to load notes:", err);
@@ -96,6 +115,42 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     };
   }, [currentSymbol, reloadKey]);
 
+  const handleLoadMore = async () => {
+    if (!currentSymbol || !hasMore || loadingMoreRef.current) return;
+
+    const targetSymbol = currentSymbol;
+    const targetOffset = nextOffset;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setError("");
+
+    try {
+      const res = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE, targetOffset);
+      const page = parseNotesResponse(res.data);
+      if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
+
+      setNotes((previous) => {
+        const existingIds = new Set(previous.map((note) => note.id));
+        return [
+          ...previous,
+          ...page.results.filter((note) => !existingIds.has(note.id)),
+        ];
+      });
+      setNotesSymbol(targetSymbol);
+      setNextOffset(targetOffset + page.results.length);
+      setHasMore(page.hasMore && page.results.length > 0);
+    } catch (err) {
+      console.error("Failed to load more notes:", err);
+      if (mountedRef.current && currentSymbolRef.current === targetSymbol) {
+        setError(requestErrorMessage(err, "Unable to load more notes."));
+        setLoadFailed(false);
+      }
+    } finally {
+      loadingMoreRef.current = false;
+      if (mountedRef.current) setLoadingMore(false);
+    }
+  };
+
   const handleAdd = async () => {
     if (!currentSymbol || createPendingRef.current) return;
     const content = text.trim();
@@ -111,12 +166,15 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       if (res?.data?.id != null && typeof res.data.symbol === "string" && typeof res.data.content === "string") {
         setNotes((prev) => [res.data, ...prev.filter((note) => note.id !== res.data.id)]);
         setNotesSymbol(targetSymbol);
+        if (hasMore) setNextOffset((offset) => offset + 1);
       } else {
-        const listResponse = await api.listNotes(targetSymbol);
-        const scopedNotes = parseNotesResponse(listResponse.data);
+        const listResponse = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE, 0);
+        const page = parseNotesResponse(listResponse.data);
         if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
-        setNotes(scopedNotes);
+        setNotes(page.results);
         setNotesSymbol(targetSymbol);
+        setNextOffset(page.results.length);
+        setHasMore(page.hasMore && page.results.length > 0);
       }
       setText("");
     } catch (err) {
@@ -136,6 +194,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const handleDelete = async (id) => {
     if (!currentSymbol || deletingIdsRef.current.has(id)) return;
     const targetSymbol = currentSymbol;
+    const wasLoadedNote = notes.some((note) => note.id === id);
     deletingIdsRef.current.add(id);
     setDeletingIds(new Set(deletingIdsRef.current));
     setError("");
@@ -143,6 +202,9 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       await api.deleteNote(id);
       if (mountedRef.current && currentSymbolRef.current === targetSymbol) {
         setNotes((prev) => prev.filter((note) => note.id !== id));
+        if (wasLoadedNote && hasMore) {
+          setNextOffset((offset) => Math.max(0, offset - 1));
+        }
       }
     } catch (err) {
       console.error("Failed to delete note:", err);
@@ -327,6 +389,16 @@ export default function NotesPanel({ symbol, activeSymbol }) {
             </li>
           ))}
         </ul>
+        {hasMore && (
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore || loading}
+            className="mt-3 w-full rounded border border-gray-700 bg-gray-800 px-3 py-2 text-xs text-gray-200 hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loadingMore ? "Loading..." : "Load more notes"}
+          </button>
+        )}
       </div>
     </aside>
   );
