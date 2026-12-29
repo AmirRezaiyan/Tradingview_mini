@@ -10,7 +10,7 @@ A lightweight, full-stack charting workspace built with **React**, **Django REST
 - RSI, MACD, SMA, and EMA indicators.
 - Trend lines, horizontal lines, rectangles, Fibonacci retracements, and freehand drawings.
 - Browser-local favorites and drawing persistence.
-- Notes attached to the selected symbol. Notes are shared by everyone using the same backend instance; they are not private per-user notes.
+- Notes attached to the selected symbol. Notes are visible to everyone using the same backend instance, but only the browser that created a note can edit or delete it.
 
 ## Tech stack
 
