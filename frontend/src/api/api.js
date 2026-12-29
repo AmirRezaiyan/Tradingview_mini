@@ -2,7 +2,7 @@
 import axios from "axios";
 import { getNoteOwnerToken } from "./noteOwnership";
 
-export const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+export const API_ORIGIN = (import.meta.env?.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 const BASE_URL = `${API_ORIGIN}/api/market`;
 const NOTES_BASE = `${API_ORIGIN}/api/notes/`;
 const noteOwnerHeaders = () => ({ "X-Note-Owner-Token": getNoteOwnerToken() });
