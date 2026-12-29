@@ -55,6 +55,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
         setNotesSymbol("");
         setEditingNoteId(null);
         setEditText("");
+        setText("");
         loadedSymbolRef.current = "";
         setError("");
         setLoadFailed(false);
@@ -65,6 +66,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
         setNotes([]);
         setEditingNoteId(null);
         setEditText("");
+        setText("");
         loadedSymbolRef.current = currentSymbol;
       }
       setLoading(true);
@@ -184,7 +186,10 @@ export default function NotesPanel({ symbol, activeSymbol }) {
 
   return (
     <aside aria-label="Notes" className="flex h-full w-full min-w-0 flex-col bg-[#071017] p-3 text-gray-100 sm:p-4">
-      <h3 className="mb-2 text-sm text-gray-300">Notes</h3>
+      <h3 className="mb-1 text-sm text-gray-300">Notes</h3>
+      <p className="mb-3 text-xs leading-5 text-gray-500">
+        Notes for this symbol are shared with everyone using this backend.
+      </p>
 
       <div className="mb-3">
         <div className="mb-1 text-xs text-gray-300">
@@ -196,12 +201,16 @@ export default function NotesPanel({ symbol, activeSymbol }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={3}
+          maxLength={5000}
           className="w-full min-w-0 rounded border border-gray-700 bg-[#0e1317] p-2 text-gray-100 placeholder-gray-400"
           placeholder={
             currentSymbol ? "Write analysis..." : "Select a symbol first"
           }
           disabled={!currentSymbol || saving}
         />
+        <div className="mt-1 text-right text-xs text-gray-500" aria-live="polite">
+          {text.length}/5000
+        </div>
         <div className="flex mt-2">
           <button
             onClick={handleAdd}
