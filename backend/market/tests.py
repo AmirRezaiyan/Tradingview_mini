@@ -86,6 +86,29 @@ class MarketEndpointTests(TestCase):
 		self.assertIsInstance(response.data["price"], float)
 		provider.assert_called_once_with("BTCUSDT")
 
+	@patch("market.views.get_crypto_candles")
+	def test_xnousdt_is_accepted_by_crypto_candle_endpoint(self, provider):
+		provider.return_value = {"symbol": "XNOUSDT", "interval": "1h", "candles": []}
+
+		response = self.client.get("/api/market/crypto/?symbol=XNOUSDT&interval=1h")
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data["symbol"], "XNOUSDT")
+		provider.assert_called_once_with("XNOUSDT", "1h", 200)
+
+	@patch("market.views.get_latest_price", return_value={
+		"symbol": "XNOUSDT",
+		"price": 1.25,
+		"timestamp": None,
+	})
+	def test_xnousdt_is_accepted_by_latest_price_endpoint(self, provider):
+		response = self.client.get("/api/market/crypto/latest_price/?symbol=XNOUSDT")
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data["symbol"], "XNOUSDT")
+		self.assertEqual(response.data["price"], 1.25)
+		provider.assert_called_once_with("XNOUSDT")
+
 	@patch("market.views.get_latest_price", side_effect=ProviderError("provider_timeout"))
 	def test_latest_price_provider_failure_uses_structured_error(self, provider):
 		response = self.client.get("/api/market/crypto/latest_price/?symbol=BTCUSDT")
