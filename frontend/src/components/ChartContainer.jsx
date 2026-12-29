@@ -262,45 +262,6 @@ function normalizeAndSortCandles(raw) {
   return unique;
 }
 
-function intervalToSeconds(interval) {
-  if (!interval) return 3600;
-  const m = interval.match(/^(\d+)(m|h|d|w|M)$/);
-  if (!m) return 3600;
-  const val = Number(m[1]);
-  const unit = m[2];
-  switch (unit) {
-    case "m":
-      return val * 60;
-    case "h":
-      return val * 3600;
-    case "d":
-      return val * 86400;
-    case "w":
-      return val * 7 * 86400;
-    case "M":
-      return val * 30 * 86400;
-    default:
-      return 3600;
-  }
-}
-
-function formatRemaining(sec) {
-  if (sec <= 0) return "0s";
-  if (sec < 60) return `${sec}s`;
-  if (sec < 3600) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m}m ${s}s`;
-  }
-  if (sec < 86400) {
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return `${h}h ${m}m`;
-  }
-  const d = Math.floor(sec / 86400);
-  return `${d}d`;
-}
-
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
@@ -340,7 +301,6 @@ export default function ChartContainer({
   const [latestPriceError, setLatestPriceError] = useState("");
   const [latestPriceLoading, setLatestPriceLoading] = useState(false);
   const [latestPriceRetry, setLatestPriceRetry] = useState(0);
-  const [remainingSec, setRemainingSec] = useState(null);
   const [loading, setLoading] = useState(false);
   const [chartError, setChartError] = useState("");
   const [chartRetry, setChartRetry] = useState(0);
@@ -2172,27 +2132,6 @@ export default function ChartContainer({
       return projected;
     });
   }, [candlesData]);
-
-  // -----------------------------------------------------------------------
-  // Countdown
-  // -----------------------------------------------------------------------
-  useEffect(() => {
-    if (!lastCandle) {
-      setRemainingSec(null);
-      return;
-    }
-    const intervalSec = intervalToSeconds(interval);
-
-    const updateCountdown = () => {
-      const now = Math.floor(Date.now() / 1000);
-      const nextClose = (Math.floor(now / intervalSec) + 1) * intervalSec;
-      setRemainingSec(Math.max(0, nextClose - now));
-    };
-
-    updateCountdown();
-    const id = setInterval(updateCountdown, 1000);
-    return () => clearInterval(id);
-  }, [lastCandle, interval]);
 
   useEffect(() => {
     onLivePrice?.(latestPrice);
