@@ -31,6 +31,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const loadedSymbolRef = useRef(currentSymbol);
   const createPendingRef = useRef(false);
   const loadingMoreRef = useRef(false);
+  const pageRequestIdRef = useRef(0);
   const updatePendingRef = useRef(false);
   const deletingIdsRef = useRef(new Set());
 
@@ -59,6 +60,9 @@ export default function NotesPanel({ symbol, activeSymbol }) {
 
   useEffect(() => {
     let cancelled = false;
+    pageRequestIdRef.current += 1;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
 
     const load = async () => {
       if (!currentSymbol) {
@@ -120,6 +124,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
 
     const targetSymbol = currentSymbol;
     const targetOffset = nextOffset;
+    const requestId = pageRequestIdRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     setError("");
@@ -127,7 +132,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     try {
       const res = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE, targetOffset);
       const page = parseNotesResponse(res.data);
-      if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
+      if (!mountedRef.current || currentSymbolRef.current !== targetSymbol || requestId !== pageRequestIdRef.current) return;
 
       setNotes((previous) => {
         const existingIds = new Set(previous.map((note) => note.id));
@@ -141,13 +146,15 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       setHasMore(page.hasMore && page.results.length > 0);
     } catch (err) {
       console.error("Failed to load more notes:", err);
-      if (mountedRef.current && currentSymbolRef.current === targetSymbol) {
+      if (mountedRef.current && currentSymbolRef.current === targetSymbol && requestId === pageRequestIdRef.current) {
         setError(requestErrorMessage(err, "Unable to load more notes."));
         setLoadFailed(false);
       }
     } finally {
-      loadingMoreRef.current = false;
-      if (mountedRef.current) setLoadingMore(false);
+      if (requestId === pageRequestIdRef.current) {
+        loadingMoreRef.current = false;
+        if (mountedRef.current) setLoadingMore(false);
+      }
     }
   };
 
@@ -268,7 +275,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
           placeholder={
             currentSymbol ? "Write analysis..." : "Select a symbol first"
           }
-          disabled={!currentSymbol || saving}
+          disabled={!currentSymbol || saving || loadingMore}
         />
         <div className="mt-1 text-right text-xs text-gray-500" aria-live="polite">
           {text.length}/5000
@@ -277,7 +284,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
           <button
             onClick={handleAdd}
             className="px-3 py-1 bg-green-600 rounded mr-2"
-            disabled={!currentSymbol || saving}
+            disabled={!currentSymbol || saving || loadingMore}
           >
             {saving ? "Saving..." : "Save"}
           </button>
@@ -329,7 +336,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
                         setError("");
                       }}
                       className="text-gray-300"
-                      disabled={updating || deletingIds.has(n.id)}
+                      disabled={updating || deletingIds.has(n.id) || loadingMore}
                     >
                       Edit
                     </button>
@@ -337,7 +344,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
                       type="button"
                       onClick={() => handleDelete(n.id)}
                       className="text-red-500"
-                      disabled={deletingIds.has(n.id) || updating}
+                      disabled={deletingIds.has(n.id) || updating || loadingMore}
                     >
                       {deletingIds.has(n.id) ? "Deleting..." : "Delete"}
                     </button>
@@ -362,7 +369,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
                     <button
                       onClick={() => handleUpdate(n)}
                       className="px-2 py-1 bg-green-700 rounded"
-                      disabled={updating || !editText.trim()}
+                      disabled={updating || loadingMore || !editText.trim()}
                     >
                       {updating ? "Saving..." : "Save edit"}
                     </button>
