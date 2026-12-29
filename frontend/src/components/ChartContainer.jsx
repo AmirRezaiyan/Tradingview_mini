@@ -9,6 +9,7 @@ import {
   calculateRSI,
   calculateMACD,
 } from "./indicators";
+import { sameDrawingCoordinates } from "./drawingUtils";
 
 // اگر IndicatorModal فایل جداگانه ندارید، از این استفاده کنید:
 import { FaChartLine, FaTimes, FaSearch } from "react-icons/fa";
@@ -1618,12 +1619,11 @@ export default function ChartContainer({
         const s = candleSeriesRef.current;
         const inner = getChartInnerSize();
         const width = inner.width;
-        const height = inner.height;
         const left = inner.left;
-        const top = inner.top;
 
-        setDrawings((prevDrawings) =>
-          prevDrawings.map((drawing) => {
+        setDrawings((prevDrawings) => {
+          let changed = false;
+          const nextDrawings = prevDrawings.map((drawing) => {
             const x1 = typeof timeScale.timeToCoordinate === 'function' ? (drawing.startTime != null ? timeScale.timeToCoordinate(drawing.startTime) : drawing.startX) : drawing.startX;
             const y1 = s && typeof s.priceToCoordinate === 'function' ? (drawing.startPrice != null ? s.priceToCoordinate(drawing.startPrice) : drawing.startY) : drawing.startY;
             const x2 = typeof timeScale.timeToCoordinate === 'function' ? (drawing.endTime != null ? timeScale.timeToCoordinate(drawing.endTime) : drawing.endX) : drawing.endX;
@@ -1633,20 +1633,33 @@ export default function ChartContainer({
               return drawing;
             }
 
+            let nextDrawing;
             if (drawing.type === "hline") {
-              return { ...drawing, startX: left, startY: y1, endX: left + Math.max(0, width), endY: y1 };
+              nextDrawing = {
+                ...drawing,
+                startX: left,
+                startY: y1,
+                endX: left + Math.max(0, width),
+                endY: y1,
+              };
+            } else {
+              const points = Array.isArray(drawing.points)
+                ? drawing.points.map((point) => {
+                  const pointX = point.time != null ? timeScale.timeToCoordinate(point.time) : null;
+                  const pointY = point.price != null && s ? s.priceToCoordinate(point.price) : null;
+                  return { ...point, x: pointX ?? point.x, y: pointY ?? point.y };
+                })
+                : drawing.points;
+              nextDrawing = { ...drawing, startX: x1, startY: y1, endX: x2, endY: y2, points };
             }
 
-            const points = Array.isArray(drawing.points)
-              ? drawing.points.map((point) => {
-                const pointX = point.time != null ? timeScale.timeToCoordinate(point.time) : null;
-                const pointY = point.price != null && s ? s.priceToCoordinate(point.price) : null;
-                return { ...point, x: pointX ?? point.x, y: pointY ?? point.y };
-              })
-              : drawing.points;
-            return { ...drawing, startX: x1, startY: y1, endX: x2, endY: y2, points };
-          })
-        );
+            if (sameDrawingCoordinates(drawing, nextDrawing)) return drawing;
+            changed = true;
+            return nextDrawing;
+          });
+
+          return changed ? nextDrawings : prevDrawings;
+        });
 
       } catch (err) {
         console.warn("Error updating drawing coordinates:", err);
