@@ -1,6 +1,6 @@
 # TradingView Mini Backend
 
-This Django REST Framework API supports the React demo with Binance crypto data, TwelveData forex data, and anonymous shared notes. It is a portfolio/demo project, not a private multi-user notes service. Anyone who can reach the notes API can read, create, update, or delete shared notes; do not host it for multiple users as private data.
+This Django REST Framework API supports the React demo with Binance crypto data, TwelveData forex data, and anonymous shared notes. Notes are readable by everyone using the backend, but only the browser holding the creating note's owner token can retrieve, update, or delete that note. This is browser-level ownership rather than account-based authentication; do not use it as an identity system or for confidential notes.
 
 ## Local setup
 
@@ -56,11 +56,11 @@ Invalid client parameters return HTTP 400. Provider timeouts return 504; rate li
 
 ## Shared notes API
 
-- `GET /api/notes/` lists all shared notes; `?symbol=BTCUSDT` filters by symbol.
-- `POST /api/notes/` creates a note with `symbol` and `content`.
-- `GET`, `PATCH`, `PUT`, and `DELETE /api/notes/{id}/` operate on a shared note.
+- `GET /api/notes/` lists all shared notes; `?symbol=BTCUSDT` filters by symbol. Each result includes `is_owner`.
+- `POST /api/notes/` creates a note with `symbol` and `content` and requires an `X-Note-Owner-Token` header containing 64 hexadecimal characters.
+- `GET`, `PATCH`, `PUT`, and `DELETE /api/notes/{id}/` are restricted to the note owner and require the same header.
 
-Content is trimmed and limited to 5000 characters; symbol is limited to 64 characters. Notes remain anonymous by design and are not confidential.
+The frontend creates a cryptographically random 256-bit token and stores it in browser local storage. The backend stores only its SHA-256 digest. A different browser token receives 404 for another owner's detail, update, and delete operations. Clearing site data or changing browser profiles loses access to notes created under the old token. Notes that existed before ownership was introduced have no recoverable owner; they remain visible but are read-only through the API. Content is trimmed and limited to 5000 characters; symbol is limited to 64 characters. This anonymous capability model is not a replacement for user accounts and does not make note content confidential.
 
 ## Checks and tests
 
