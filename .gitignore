@@ -1,3 +1,27 @@
-# Python cache
+# Python bytecode and caches
 __pycache__/
 *.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Python virtual environments
+.venv/
+venv/
+
+# Local environment and database files
+.env
+*.sqlite3
+*.sqlite3-journal
+
+# Node and frontend build output
+node_modules/
+dist/
+dist-ssr/
+
+# Logs and local OS/editor files
+*.log
+.DS_Store
+.idea/
+.vscode/

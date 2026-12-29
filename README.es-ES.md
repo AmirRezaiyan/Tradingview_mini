@@ -1,98 +1,46 @@
-
-
 # TradingView Mini
 
-Una aplicación de gráficos de trading liviana pero potente, construida con React y Django, que incluye actualizaciones de precios en tiempo real, indicadores técnicos y herramientas de dibujo interactivas para el análisis técnico.
+TradingView Mini es un espacio de trabajo de gráficos desarrollado con React, Django REST Framework y Lightweight Charts. Incluye datos de mercado para criptomonedas y divisas, indicadores técnicos, herramientas de dibujo, favoritos locales y notas compartidas.
 
----
+## Funciones
 
-## =��� Tabla de Contenidos
+- Gráficos de velas para mercados de criptomonedas mediante Binance.
+- Datos Forex mediante Twelve Data (requiere una clave API).
+- Intervalos: 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w y 1M.
+- Indicadores RSI, MACD, SMA y EMA.
+- Herramientas de dibujo: líneas de tendencia, líneas horizontales, rectángulos, Fibonacci y pincel.
+- Favoritos y dibujos guardados localmente en el navegador.
+- Notas visibles para todos los usuarios del mismo backend; solo el navegador que creó una nota puede editarla o eliminarla.
 
-- [Características](#-features)
-- [Arquitectura](#-architecture)
-- [Primeros Pasos](#-getting-started)
-- [Estructura del Proyecto](#-project-structure)
-- [Configuración](#-configuration)
-- [Documentación de la API](#-api-documentation)
-- [Personalización](#-customization)
-- [Contribuciones](#-contributing)
-- [Problemas Conocidos](#-known-issues)
-- [Licencia](#-license)
-- [Soporte](#-support)
+## Requisitos
 
----
+- Python 3.10 o posterior.
+- Node.js 20.19+ o 22.12+.
+- npm.
 
-## <�� Características
+## Inicio local
 
-### =��� Capacidades de los Gráficos
+Consulta la [guía principal en inglés](README.md) para obtener las instrucciones completas. Resumen:
 
-**Visualización de Datos en Tiempo Real**
-- Actualizaciones de precios en vivo con un mecanismo de polling similar a WebSocket
-- Renderizado fluido de velas japonesas usando la biblioteca lightweight-charts
-- Soporte para múltiples intervalos de tiempo: 1 minuto, 5 minutos, 15 minutos, 1 hora, 4 horas y diario
-- Funcionalidad interactiva de zoom y desplazamiento
-- Cruz con información detallada de precio y tiempo
+1. Crea y activa un entorno virtual dentro de `backend/`.
+2. Instala `backend/requirements.txt`, copia `backend/.env.example` a `backend/.env` y ejecuta las migraciones.
+3. Inicia Django en `http://127.0.0.1:8000`.
+4. En otra terminal, instala las dependencias de `frontend/`, copia `frontend/.env.example` a `frontend/.env.local` e inicia Vite con `npm run dev`.
 
-**Soporte de Mercados**
-- =ر� **Mercados de Criptomonedas**: Bitcoin, Ethereum y las principales altcoins
-- =ص� **Mercados Forex**: Principales pares de divisas (EUR/USD, GBP/USD, etc.)
-- Flujos de precios en tiempo real desde proveedores de datos de mercado confiables
+Para Forex, configura `TWELVEDATA_KEY` en `backend/.env`. Los datos de mercado de Binance no requieren una clave en la configuración predeterminada.
 
-### =��� Herramientas de Dibujo
+## Notas y almacenamiento del navegador
 
-TradingView Mini incluye herramientas de dibujo profesionales para el análisis técnico:
+Las notas son compartidas y visibles para quienes usan el mismo backend. La propiedad anónima se basa en un token aleatorio guardado en el almacenamiento local del navegador: solo ese navegador puede editar o eliminar sus notas. Borrar los datos del sitio o cambiar de perfil de navegador implica perder el acceso a esas operaciones. Este mecanismo no equivale a cuentas de usuario y no debe utilizarse para información confidencial.
 
-- **=��� Líneas de Tendencia**: Dibuja líneas de soporte y resistencia para identificar tendencias del mercado
-- **+ Rectángulos**: Destaca zonas de consolidación y rangos de precios importantes
-- **�!� Líneas Horizontales**: Marca niveles de precios clave para puntos de entrada y salida
-- **=�"� Retroceso de Fibonacci**: Calcula y dibuja automáticamente niveles de Fibonacci para el análisis de retroceso
-- **'� Pincel Libre**: Dibuja anotaciones y notas personalizadas directamente sobre el gráfico
-- **=ؾ� Almacenamiento Persistente**: Todos los dibujos se guardan automáticamente en el almacenamiento local de tu navegador y se restauran cuando vuelves
+Los favoritos, dibujos y el token de propiedad también dependen del almacenamiento del navegador.
 
-### =��� Indicadores Técnicos
+## Validación
 
-**Indicadores Integrados**
+Desde `frontend/`: `npm test`, `npm run lint` y `npm run build`.
 
-1. **RSI (Índice de Fuerza Relativa)**
-   - Mide el momento con valores de 0 a 100
-   - Nivel de sobrecompra en 70 (línea roja)
-   - Nivel de sobreventa en 30 (línea verde)
-   - Período personalizable (predeterminado: 14)
+Desde `backend/`: `python manage.py check` y `python manage.py test`.
 
-2. **MACD (Convergencia/Divergencia de Medias Móviles)**
-   - Línea MACD (EMA de 12 períodos - EMA de 26 períodos)
-   - Línea de señal (EMA de 9 períodos del MACD)
-   - Histograma que muestra la divergencia
-   - Codificado por colores para una fácil identificación de tendencias
+## Licencia
 
-3. **EMA (Media Móvil Exponencial)**
-   - Soporta múltiples períodos (9, 21, 50, 200)
-   - Da más peso a los precios recientes
-   - Excelente para identificar tendencias a corto plazo
-
-4. **SMA (Media Móvil Simple)**
-   - Soporta múltiples períodos (20, 50, 100, 200)
-   - Cálculo clásico de media móvil
-   - Ideal para identificar tendencias a largo plazo
-
-**Características de los Indicadores**
-- Activar/desactivar indicadores con un solo clic
-- Personalizar colores y parámetros
-- Cálculo y actualizaciones en tiempo real
-- Se pueden mostrar múltiples indicadores simultáneamente
-
-### <ب� Personalización
-
-- **Tema de Modo Oscuro**: Interfaz oscura amigable para los ojos para sesiones de trading prolongadas
-- **Colores Personalizables**: Ajusta los colores del gráfico, líneas de la cuadrícula y fondos
-- **Diseños Flexibles**: Redimensiona y reorganiza los paneles de indicadores
-- **Guardar Preferencias**: Tus configuraciones se recuerdan entre sesiones
-
-
----
-
-## <���� Arquitectura
-
-TradingView Mini se construye utilizando una arquitectura full-stack moderna con una clara separación de responsabilidades.
-
-### <ب� Arquitectura
+El repositorio todavía no contiene un archivo `LICENSE`. La disponibilidad pública en GitHub no concede automáticamente permisos generales de reutilización o redistribución.

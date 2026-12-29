@@ -1,16 +1,48 @@
-# React + Vite
+# TradingView Mini Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The frontend is a React 19 application built with Vite and Lightweight Charts. It provides the market chart workspace, symbol picker, browser-local favorites and drawings, technical indicators, and shared notes.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- Node.js 20.19+ or 22.12+
+- npm
+- The Django API running locally (see the [backend setup](../backend/README.md))
 
-## React Compiler
+## Local development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+From the repository root:
 
-## Expanding the ESLint configuration
+```bash
+cd frontend
+npm ci
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Copy `.env.example` to `.env.local`. The example points directly to the local Django API at `http://127.0.0.1:8000`.
+
+- PowerShell: `Copy-Item .env.example .env.local`
+- macOS/Linux: `cp .env.example .env.local`
+
+Start Vite:
+
+```bash
+npm run dev
+```
+
+## Validation
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+## Configuration
+
+- `VITE_API_BASE_URL`: Django API origin, for example `http://127.0.0.1:8000`.
+- `VITE_API_PROXY_TARGET`: optional backend target for the Vite `/api` development proxy when `VITE_API_BASE_URL` is empty.
+
+For backend provider keys, API routes, and shared-note ownership behavior, see the [backend README](../backend/README.md).
+
+## Browser storage
+
+Favorites, chart drawings, and the anonymous note-owner token are stored in browser storage. Clearing site data removes those local preferences and the token needed to edit or delete notes created by that browser. Note ownership is browser-level and is not tied to a user account.
