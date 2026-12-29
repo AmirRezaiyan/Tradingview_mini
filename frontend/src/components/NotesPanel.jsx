@@ -188,7 +188,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     <aside aria-label="Notes" className="flex h-full w-full min-w-0 flex-col bg-[#071017] p-3 text-gray-100 sm:p-4">
       <h3 className="mb-1 text-sm text-gray-300">Notes</h3>
       <p className="mb-3 text-xs leading-5 text-gray-500">
-        Notes for this symbol are shared with everyone using this backend.
+        Notes are visible to everyone using this backend. Only the browser that created a note can edit or delete it. Keep this browser's site data to retain ownership.
       </p>
 
       <div className="mb-3">
@@ -257,26 +257,32 @@ export default function NotesPanel({ symbol, activeSymbol }) {
             >
               <div className="flex justify-between text-xs text-gray-400">
                 <span>{n.symbol}</span>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      setEditingNoteId(n.id);
-                      setEditText(n.content);
-                      setError("");
-                    }}
-                    className="text-gray-300"
-                    disabled={updating || deletingIds.has(n.id)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(n.id)}
-                    className="text-red-500"
-                    disabled={deletingIds.has(n.id) || updating}
-                  >
-                    {deletingIds.has(n.id) ? "Deleting..." : "Delete"}
-                  </button>
-                </div>
+                {n.is_owner === true ? (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingNoteId(n.id);
+                        setEditText(n.content);
+                        setError("");
+                      }}
+                      className="text-gray-300"
+                      disabled={updating || deletingIds.has(n.id)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(n.id)}
+                      className="text-red-500"
+                      disabled={deletingIds.has(n.id) || updating}
+                    >
+                      {deletingIds.has(n.id) ? "Deleting..." : "Delete"}
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-gray-600">Read only</span>
+                )}
               </div>
               {editingNoteId === n.id ? (
                 <div className="mt-2">

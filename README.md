@@ -75,6 +75,10 @@ Open the local URL printed by Vite (by default, `http://localhost:5173`).
 
 The frontend environment example points directly to the local Django API at `http://127.0.0.1:8000`. When `VITE_API_BASE_URL` is omitted, the Vite development proxy also targets port `8000` by default. Set `VITE_API_PROXY_TARGET` in the frontend environment to use a different backend port.
 
+## Notes ownership
+
+Notes use an anonymous browser ownership token because the project has no account system. The backend stores only a SHA-256 digest of the token and enforces ownership for note detail, update, and delete requests. Keep this browser's site data to retain access to notes created here; clearing it loses the owner token. This is a browser-level capability, not user authentication, so do not use shared notes for confidential information.
+
 ## Market data configuration
 
 - **Crypto:** the backend uses Binance's public market-data endpoints; no API key is required for the default configuration.
