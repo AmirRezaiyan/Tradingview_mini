@@ -1,50 +1,115 @@
-# TradingView Mini — Chart UI refresh
+# TradingView Mini
 
-This update focuses on the chart workspace only. It keeps the current API calls, historical candle loading, live-price polling, drawing persistence/editing, and RSI/MACD/SMA/EMA logic in place.
+A lightweight, full-stack charting workspace built with **React**, **Django REST Framework**, and **Lightweight Charts**. It provides interactive candlestick charts for crypto and forex markets, technical indicators, drawing tools, a watchlist, and symbol-based notes.
 
-## Files
+## Features
 
-Replace these files in your project:
+- Crypto market data from Binance.
+- Forex candles and quotes through Twelve Data (requires an API key).
+- Candlestick charts with 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, and 1M intervals.
+- RSI, MACD, SMA, and EMA indicators.
+- Trend lines, horizontal lines, rectangles, Fibonacci retracements, and freehand drawings.
+- Browser-local favorites and drawing persistence.
+- Notes attached to the selected symbol. Notes are shared by everyone using the same backend instance; they are not private per-user notes.
 
-- `frontend/src/components/ChartContainer.jsx`
-- `frontend/src/components/ChartToolbar.jsx`
+## Tech stack
 
-Add this new stylesheet:
+- **Frontend:** React 19, Vite, Axios, Lightweight Charts.
+- **Backend:** Python, Django 5.2, Django REST Framework.
+- **Database:** SQLite by default.
 
-- `frontend/src/components/ChartContainer.css`
+## Requirements
 
-The new `ChartContainer.jsx` imports its stylesheet using `./ChartContainer.css`, so keep the CSS beside the component.
+- Python 3.10 or newer.
+- Node.js 20.19+ or 22.12+.
+- npm.
 
-## What changed
+## Run locally
 
-- Replaced the neon green/red candlestick palette with softer teal/red market colors.
-- Refined chart background, grid, crosshair, typography, price scale and time scale.
-- Added responsive candle spacing and a more useful initial viewport (last ~58 candles on narrow screens and ~105 on wider screens).
-- Resizes the Lightweight Charts instance only when its container has a real visible size, which is safer when switching mobile tabs.
-- Increased the plot area height and made it more adaptive to viewport height.
-- Restyled the drawing toolbar and stopped it from dispatching three duplicate tool-selection events.
-- Improved price formatting for the Last Close and Live Price values.
-- Kept existing candle API, latest-price API, drawings storage and indicator calculations/panes.
+Open two terminals from the repository root.
 
-## Install
+### 1. Start the backend
 
-Extract the ZIP at the repository root (`G:\tradingview-mini`) and allow these two component files to be replaced. The CSS file is new and should be added beside them.
-
-Then from PowerShell:
+**Windows PowerShell**
 
 ```powershell
-cd G:\tradingview-mini\frontend
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python manage.py migrate
+python manage.py runserver
+```
+
+**macOS / Linux**
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+python manage.py migrate
+python manage.py runserver
+```
+
+The Django development server starts at `http://127.0.0.1:8000`.
+
+### 2. Start the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm ci
+```
+
+Copy `frontend/.env.example` to `frontend/.env.local` (PowerShell: `Copy-Item .env.example .env.local`; macOS/Linux: `cp .env.example .env.local`), then start Vite:
+
+```bash
+npm run dev
+```
+
+Open the local URL printed by Vite (by default, `http://localhost:5173`).
+
+The frontend environment example points directly to the local Django API at `http://127.0.0.1:8000`. When `VITE_API_BASE_URL` is omitted, the Vite development proxy also targets port `8000` by default. Set `VITE_API_PROXY_TARGET` in the frontend environment to use a different backend port.
+
+## Market data configuration
+
+- **Crypto:** the backend uses Binance's public market-data endpoints; no API key is required for the default configuration.
+- **Forex:** set `TWELVEDATA_KEY` in `backend/.env`. Without it, forex requests return a provider-not-configured response.
+- Backend settings, API routes, provider behavior, response formats, and additional configuration options are documented in [backend/README.md](backend/README.md).
+
+## Useful commands
+
+From `frontend/`:
+
+```bash
 npm run build
+npm run lint
+npm test
 ```
 
-If the build succeeds, restart Vite:
+From `backend/` (with the virtual environment activated):
 
-```powershell
-npm run dev -- --host 127.0.0.1 --port 5174
+```bash
+python manage.py check
+python manage.py test
 ```
 
-## Notes
+## Project layout
 
-- No backend, API endpoint, environment, or database files are changed.
-- No fake or mock market data is added.
-- This update was syntax-checked locally, but it has not been run against your local Vite project or browser. Please check the chart at desktop and mobile widths after replacing the files.
+```text
+backend/    Django project, market-data API, notes API, and backend tests
+frontend/   React application, chart components, indicators, and frontend tests
+README.md  Project overview and local setup
+```
+
+## Contributing
+
+Issues and pull requests are welcome. When reporting a chart or data issue, include the selected market, symbol, interval, browser, and the relevant backend/frontend error message. Avoid including API keys or other private configuration values.
+
+## License
+
+This repository does not currently contain a `LICENSE` file. A public GitHub repository is not automatically licensed for reuse or redistribution. Add a license (for example, MIT or Apache-2.0) before presenting the project as open source with explicit reuse permissions.
