@@ -88,7 +88,7 @@ export default function SymbolPicker({
     previousFocusRef.current = document.activeElement;
 
     setQuery("");
-    setTab("crypto");
+    setTab(selectedMarket === "forex" ? "forex" : "crypto");
     setActiveResultIndex(0);
 
     const focusTimeout = setTimeout(() => {
@@ -136,7 +136,7 @@ export default function SymbolPicker({
 
       previousFocusRef.current?.focus?.();
     };
-  }, [open]);
+  }, [open, selectedMarket]);
 
   // Keep favorites synchronized with Sidebar and other components.
   useEffect(() => {
