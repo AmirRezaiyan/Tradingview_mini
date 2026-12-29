@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import axios from "axios";
+import api from "../src/api/api.js";
+
+test("a rejected forex quote is requested only once after backend symbol normalization", async () => {
+  const originalGet = axios.get;
+  const calls = [];
+  const providerError = Object.assign(new Error("Unsupported forex pair"), {
+    response: { status: 400 },
+  });
+
+  axios.get = async (...args) => {
+    calls.push(args);
+    throw providerError;
+  };
+
+  try {
+    await assert.rejects(api.getLatestPrice("forex", "EUR/USD"), (error) => error === providerError);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0][0], /\/api\/market\/forex\/latest_price\/$/);
+    assert.deepEqual(calls[0][1].params, { symbol: "EUR/USD" });
+  } finally {
+    axios.get = originalGet;
+  }
+});
+
+test("latest-price requests forward their abort signal", async () => {
+  const originalGet = axios.get;
+  const controller = new AbortController();
+  let requestConfig;
+
+  axios.get = async (_url, config) => {
+    requestConfig = config;
+    return { data: { price: 1.08 } };
+  };
+
+  try {
+    const response = await api.getLatestPrice("forex", "EUR/USD", controller.signal);
+    assert.equal(response.data.price, 1.08);
+    assert.equal(requestConfig.signal, controller.signal);
+  } finally {
+    axios.get = originalGet;
+  }
+});

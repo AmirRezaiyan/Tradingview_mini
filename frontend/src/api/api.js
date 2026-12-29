@@ -14,33 +14,11 @@ const api = {
   getForexKlines: (symbol, interval, limit = 200) =>
     axios.get(`${BASE_URL}/forex/`, { params: { symbol, interval, limit } }),
 
-  getLatestPrice: async (marketType, symbol, signal) => {
-    const base = `${BASE_URL}/${marketType}/latest_price/`;
-    if (marketType === "forex") {
-      const variants = [
-        symbol,
-        symbol.replace(/\//g, ""),   // EUR/USD -> EURUSD
-        symbol.replace(/\//g, "_"),  // EUR/USD -> EUR_USD
-      ];
-      const uniq = Array.from(new Set(variants));
-
-      for (const s of uniq) {
-        try {
-          const res = await axios.get(base, { params: { symbol: s }, signal });
-          return res;
-        } catch (err) {
-          if (err.response && err.response.status === 400) {
-            console.warn(`getLatestPrice: tried symbol='${s}' -> 400, trying next variant`);
-            continue;
-          }
-          throw err;
-        }
-      }
-      return axios.get(base, { params: { symbol }, signal });
-    }
-
-    return axios.get(`${BASE_URL}/${marketType}/latest_price/`, { params: { symbol }, signal });
-  },
+  getLatestPrice: (marketType, symbol, signal) =>
+    axios.get(`${BASE_URL}/${marketType}/latest_price/`, {
+      params: { symbol },
+      signal,
+    }),
 
   // Shared notes are visible to everyone; write operations require the creator's browser token.
   listNotes: (symbol) =>
