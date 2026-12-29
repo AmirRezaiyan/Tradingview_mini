@@ -289,6 +289,8 @@ export default function ChartContainer({
   symbol = "BTCUSDT",
   interval = "1h",
   onLivePrice,
+  activeIndicators = [],
+  onActiveIndicatorsChange = () => {},
 }) {
   const containerRef = useRef(null);
   const indicatorDockRef = useRef(null);
@@ -313,7 +315,7 @@ export default function ChartContainer({
   const [drawings, setDrawings] = useState([]);
   const [currentDrawing, setCurrentDrawing] = useState(null);
   const [showIndicatorModal, setShowIndicatorModal] = useState(false);
-  const [activeIndicators, setActiveIndicators] = useState([]);
+  const setActiveIndicators = onActiveIndicatorsChange;
   const [candlesData, setCandlesData] = useState([]);
   const isDrawingRef = useRef(false);
   const drawingMovedRef = useRef(false);
