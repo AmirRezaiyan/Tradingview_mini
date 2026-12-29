@@ -21,7 +21,7 @@ The SQLite database is created locally by migrations. The local database file is
 
 ## Configuration
 
-`.env.example` lists the supported settings and explicitly opts into `DEBUG=True` plus local Vite CORS origins for development. Without a `DEBUG` environment value, settings default to `DEBUG=False` and require a strong `SECRET_KEY` and exact `ALLOWED_HOSTS`. For deployment, explicitly provide those values and set the required `CORS_ALLOWED_ORIGINS` when the frontend uses another origin. HTTPS redirect, secure cookies, and HSTS default on when debug is disabled; verify the TLS/proxy setup before deployment. Set `TRUST_X_FORWARDED_PROTO=True` only when a trusted proxy overwrites that header.
+`.env.example` lists the supported settings and explicitly opts into `DEBUG=True` plus local Vite CORS origins for development. Without a `DEBUG` environment value, settings default to `DEBUG=False` and require a strong `SECRET_KEY` and exact `ALLOWED_HOSTS`. For deployment, explicitly provide those values and set the required `CORS_ALLOWED_ORIGINS` when the frontend uses another origin. The CORS allow-header list includes `X-Note-Owner-Token`, which the frontend sends to identify the browser that owns a note. HTTPS redirect, secure cookies, and HSTS default on when debug is disabled; verify the TLS/proxy setup before deployment. Set `TRUST_X_FORWARDED_PROTO=True` only when a trusted proxy overwrites that header.
 
 The defaults use SQLite and per-process LocMemCache for simple local setup. `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `CACHE_BACKEND`, and `CACHE_LOCATION` allow choosing deployment backends. Install the matching backend driver/package separately before selecting one. LocMemCache does not share cache entries or throttle counts between worker processes.
 
@@ -56,7 +56,7 @@ Invalid client parameters return HTTP 400. Provider timeouts return 504; rate li
 
 ## Shared notes API
 
-- `GET /api/notes/` lists all shared notes; `?symbol=BTCUSDT` filters by symbol. Each result includes `is_owner`.
+- `GET /api/notes/` lists shared notes with limit/offset pagination (`count`, `next`, `previous`, and `results`); `?symbol=BTCUSDT` filters by symbol. Each result includes `is_owner`. The default page size is 50 and the maximum is 100; use `limit` and `offset` to request subsequent pages.
 - `POST /api/notes/` creates a note with `symbol` and `content` and requires an `X-Note-Owner-Token` header containing 64 hexadecimal characters.
 - `GET`, `PATCH`, `PUT`, and `DELETE /api/notes/{id}/` are restricted to the note owner and require the same header.
 

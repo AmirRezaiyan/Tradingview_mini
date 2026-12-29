@@ -45,4 +45,4 @@ For backend provider keys, API routes, and shared-note ownership behavior, see t
 
 ## Browser storage
 
-Favorites, chart drawings, and the anonymous note-owner token are stored in browser storage. Clearing site data removes those local preferences and the token needed to edit or delete notes created by that browser. Note ownership is browser-level and is not tied to a user account.
+Favorites, chart drawings, and the anonymous note-owner token are stored in browser storage. Shared notes are loaded 50 at a time; use the Load more control to retrieve subsequent pages. Clearing site data removes those local preferences and the token needed to edit or delete notes created by that browser. Note ownership is browser-level and is not tied to a user account.

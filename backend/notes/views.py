@@ -1,5 +1,6 @@
 from rest_framework import serializers, viewsets
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
+from .pagination import NotePagination
 
 from .models import Note
 from .ownership import get_note_owner_token_hash
@@ -11,6 +12,7 @@ class NoteViewSet(viewsets.ModelViewSet):
     serializer_class = NoteSerializer
     throttle_scope = "notes"
     throttle_classes = [AnonRateThrottle, ScopedRateThrottle]
+    pagination_class = NotePagination
 
     def get_queryset(self):
         queryset = super().get_queryset()

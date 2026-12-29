@@ -41,8 +41,8 @@ class SharedNotesAPITests(TestCase):
         self.assertEqual(created.status_code, 201)
         self.assertTrue(created.data["is_owner"])
         self.assertEqual(listed.status_code, 200)
-        self.assertEqual(len(listed.data), 1)
-        self.assertTrue(listed.data[0]["is_owner"])
+        self.assertEqual(len(listed.data["results"]), 1)
+        self.assertTrue(listed.data["results"][0]["is_owner"])
         self.assertEqual(updated.status_code, 200)
         self.assertTrue(updated.data["is_owner"])
         self.assertEqual(deleted.status_code, 204)
@@ -72,8 +72,8 @@ class SharedNotesAPITests(TestCase):
         )
 
         self.assertEqual(other_owner_list.status_code, 200)
-        self.assertEqual(len(other_owner_list.data), 1)
-        self.assertFalse(other_owner_list.data[0]["is_owner"])
+        self.assertEqual(len(other_owner_list.data["results"]), 1)
+        self.assertFalse(other_owner_list.data["results"][0]["is_owner"])
         self.assertEqual(other_owner_detail.status_code, 404)
         self.assertEqual(other_owner_update.status_code, 404)
         self.assertEqual(other_owner_delete.status_code, 404)
@@ -116,8 +116,8 @@ class SharedNotesAPITests(TestCase):
         )
 
         self.assertEqual(listed.status_code, 200)
-        self.assertEqual(len(listed.data), 1)
-        self.assertFalse(listed.data[0]["is_owner"])
+        self.assertEqual(len(listed.data["results"]), 1)
+        self.assertFalse(listed.data["results"][0]["is_owner"])
         self.assertEqual(deletion.status_code, 404)
         self.assertTrue(Note.objects.filter(pk=legacy.pk).exists())
 
@@ -140,17 +140,52 @@ class SharedNotesAPITests(TestCase):
         )
 
         self.assertEqual(filtered.status_code, 200)
-        self.assertEqual(len(filtered.data), 1)
-        self.assertEqual(filtered.data[0]["symbol"], "BTCUSDT")
-        self.assertFalse(filtered.data[0]["is_owner"])
+        self.assertEqual(len(filtered.data["results"]), 1)
+        self.assertEqual(filtered.data["results"][0]["symbol"], "BTCUSDT")
+        self.assertFalse(filtered.data["results"][0]["is_owner"])
         self.assertEqual(blank.status_code, 400)
         self.assertEqual(too_long.status_code, 400)
 
-    def test_empty_symbol_filter_is_a_successful_array(self):
+    def test_notes_list_uses_limit_offset_pagination(self):
+        for index in range(3):
+            self.create_note(content=f"Note {index}")
+
+        first_page = self.client.get(
+            "/api/notes/?symbol=BTCUSDT&limit=2&offset=0",
+            HTTP_X_NOTE_OWNER_TOKEN=OWNER_A,
+        )
+        second_page = self.client.get(
+            "/api/notes/?symbol=BTCUSDT&limit=2&offset=2",
+            HTTP_X_NOTE_OWNER_TOKEN=OWNER_A,
+        )
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(first_page.data["count"], 3)
+        self.assertEqual(len(first_page.data["results"]), 2)
+        self.assertIsNotNone(first_page.data["next"])
+        self.assertEqual(len(second_page.data["results"]), 1)
+        self.assertIsNone(second_page.data["next"])
+        self.assertIsNotNone(second_page.data["previous"])
+
+    def test_notes_page_size_is_capped(self):
+        Note.objects.bulk_create([
+            Note(symbol="BTCUSDT", content=f"Legacy note {index}")
+            for index in range(101)
+        ])
+
+        response = self.client.get("/api/notes/?limit=1000")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 101)
+        self.assertEqual(len(response.data["results"]), 100)
+        self.assertIsNotNone(response.data["next"])
+
+    def test_empty_symbol_filter_returns_an_empty_paginated_result(self):
         response = self.client.get(
             "/api/notes/?symbol=BTCUSDT",
             HTTP_X_NOTE_OWNER_TOKEN=OWNER_A,
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data, [])
+        self.assertEqual(response.data["count"], 0)
+        self.assertEqual(response.data["results"], [])

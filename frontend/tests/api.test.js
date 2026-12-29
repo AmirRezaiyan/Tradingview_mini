@@ -44,3 +44,35 @@ test("latest-price requests forward their abort signal", async () => {
     axios.get = originalGet;
   }
 });
+
+
+test("notes list requests the requested limit and offset with the browser owner token", async () => {
+  const originalGet = axios.get;
+  const originalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let request;
+
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: () => "ef".repeat(32),
+      setItem: () => {},
+    },
+  });
+  axios.get = async (...args) => {
+    request = args;
+    return { data: { count: 0, next: null, previous: null, results: [] } };
+  };
+
+  try {
+    await api.listNotes("BTCUSDT", 25, 50);
+    assert.deepEqual(request[1].params, { symbol: "BTCUSDT", limit: 25, offset: 50 });
+    assert.equal(request[1].headers["X-Note-Owner-Token"], "ef".repeat(32));
+  } finally {
+    axios.get = originalGet;
+    if (originalStorageDescriptor) {
+      Object.defineProperty(globalThis, "localStorage", originalStorageDescriptor);
+    } else {
+      delete globalThis.localStorage;
+    }
+  }
+});
