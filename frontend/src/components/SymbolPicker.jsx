@@ -1,36 +1,12 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
+import { CURATED_CRYPTO_SYMBOLS, CURATED_FOREX_SYMBOLS } from "./marketSymbols";
 import api from "../api/api";
 import { requestErrorMessage } from "../api/requestErrorMessage";
-import { normalizeManualSymbol } from "./symbolSearch";
 
 const LS_KEY = "tvmini:favorites_v1";
 const FAVORITES_UPDATED_EVENT = "tvmini:favorites:updated";
-
-const CURATED_CRYPTO_SYMBOLS = [
-  "BTCUSDT",
-  "ETHUSDT",
-  "BNBUSDT",
-  "SOLUSDT",
-  "ADAUSDT",
-  "XRPUSDT",
-  "DOGEUSDT",
-  "LTCUSDT",
-  "XNOUSDT",
-  "MATICUSDT",
-  "DOTUSDT",
-];
-
-const CURATED_FOREX_SYMBOLS = [
-  "EUR/USD",
-  "GBP/USD",
-  "USD/JPY",
-  "AUD/USD",
-  "USD/CAD",
-  "USD/CHF",
-  "NZD/USD",
-];
 
 function loadFavorites() {
   try {
@@ -228,16 +204,9 @@ export default function SymbolPicker({
     };
   }, [open, tab, normalizedQuery]);
 
-  const manualSymbol = normalizeManualSymbol(tab, query);
   const results = normalizedQuery
     ? remoteResults
     : filtered.map((symbol) => ({ symbol, name: "", exchange: "" }));
-  const exactResultExists = manualSymbol
-    ? results.some((item) => item.symbol.toUpperCase() === manualSymbol)
-    : false;
-  const canOpenManualSymbol = Boolean(
-    normalizedQuery && !searchLoading && manualSymbol && !exactResultExists
-  );
 
   // Keep keyboard selection inside the current result list.
   useEffect(() => {
@@ -295,7 +264,6 @@ export default function SymbolPicker({
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (results[activeResultIndex]) handleSelect(results[activeResultIndex].symbol);
-      else if (canOpenManualSymbol) handleSelect(manualSymbol);
     }
   };
 
@@ -435,10 +403,8 @@ export default function SymbolPicker({
             {searchLoading
               ? "Searching provider symbols."
               : results.length
-                ? `${results.length} results. Highlighted ${results[activeResultIndex]?.symbol}. Use up and down arrows, then Enter to open.`
-                : canOpenManualSymbol
-                  ? `No provider matches yet. You can open ${manualSymbol} directly.`
-                  : searchError || "No matching symbols."}
+              ? `${results.length} provider results. Highlighted ${results[activeResultIndex]?.symbol}. Use up and down arrows, then Enter to open.`
+              : searchError || "No matching provider symbols."}
           </div>
 
           {searchLoading && (
@@ -450,26 +416,12 @@ export default function SymbolPicker({
           {searchError && (
             <div className="p-4 text-sm text-amber-300" role="alert">
               {searchError}
-              {canOpenManualSymbol && (
-                <button type="button" onClick={() => handleSelect(manualSymbol)} className="mt-2 block rounded border border-amber-300/30 px-3 py-2 text-xs text-amber-100 hover:bg-amber-300/10">
-                  Open {manualSymbol} directly
-                </button>
-              )}
             </div>
           )}
 
           {!searchLoading && !searchError && results.length === 0 && (
             <div className="p-4 text-sm text-gray-300" role="status" aria-live="polite">
-              {canOpenManualSymbol ? (
-                <>
-                  No provider match found. You can still try this symbol:
-                  <button type="button" onClick={() => handleSelect(manualSymbol)} className="mt-2 block rounded border border-sky-300/30 px-3 py-2 text-xs text-sky-100 hover:bg-sky-300/10">
-                    Open {manualSymbol} directly
-                  </button>
-                </>
-              ) : (
-                "No matching symbols found."
-              )}
+              No matching provider symbols found.
             </div>
           )}
 
@@ -527,17 +479,11 @@ export default function SymbolPicker({
             </ul>
           )}
 
-          {canOpenManualSymbol && results.length > 0 && (
-            <div className="border-t border-gray-800 p-3">
-              <button type="button" onClick={() => handleSelect(manualSymbol)} className="w-full rounded border border-sky-300/30 px-3 py-2 text-xs text-sky-100 hover:bg-sky-300/10">
-                Open {manualSymbol} directly
-              </button>
-            </div>
-          )}
+
         </div>
         {/* Footer */}
         <div className="shrink-0 border-t border-gray-800 px-3 py-3 text-xs text-gray-300">
-          Search suggestions are sourced from the market-data provider. Direct entries are validated when opened.
+          Only symbols returned by the selected market-data provider can be opened.
         </div>
       </div>
     </div>

@@ -542,6 +542,11 @@ export default function ChartContainer({
     };
   }, []);
 
+  useEffect(() => {
+    if (marketType !== "forex" || !activeIndicators.some((indicator) => indicator.id === "vwap")) return;
+    onActiveIndicatorsChange((previous) => previous.filter((indicator) => indicator.id !== "vwap"));
+  }, [activeIndicators, marketType, onActiveIndicatorsChange]);
+
   const {
     indicatorSeriesRef,
     indicatorsPanelsRef,
@@ -1561,6 +1566,7 @@ export default function ChartContainer({
         isOpen={showIndicatorModal}
         onClose={() => setShowIndicatorModal(false)}
         onSelect={addIndicator}
+        marketType={marketType}
       />
 
       <header className="tv-chart-header shrink-0 border-b border-white/[0.06] bg-[#0d1722] px-3 py-3 sm:px-4">
