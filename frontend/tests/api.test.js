@@ -46,7 +46,7 @@ test("latest-price requests forward their abort signal", async () => {
 });
 
 
-test("notes list requests the requested limit and offset with the browser owner token", async () => {
+test("notes list requests the requested page size with the browser owner token", async () => {
   const originalGet = axios.get;
   const originalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   let request;
@@ -64,8 +64,8 @@ test("notes list requests the requested limit and offset with the browser owner 
   };
 
   try {
-    await api.listNotes("BTCUSDT", 25, 50);
-    assert.deepEqual(request[1].params, { symbol: "BTCUSDT", limit: 25, offset: 50 });
+    await api.listNotes("BTCUSDT", 25);
+    assert.deepEqual(request[1].params, { symbol: "BTCUSDT", limit: 25 });
     assert.equal(request[1].headers["X-Note-Owner-Token"], "ef".repeat(32));
   } finally {
     axios.get = originalGet;
@@ -74,5 +74,23 @@ test("notes list requests the requested limit and offset with the browser owner 
     } else {
       delete globalThis.localStorage;
     }
+  }
+});
+
+test("symbol search calls the matching market endpoint with query and limit", async () => {
+  const originalGet = axios.get;
+  let request;
+  axios.get = async (...args) => {
+    request = args;
+    return { data: { results: [{ symbol: "BTCUSDT" }] } };
+  };
+
+  try {
+    const response = await api.searchSymbols("crypto", "btc", 20);
+    assert.deepEqual(response.data.results, [{ symbol: "BTCUSDT" }]);
+    assert.match(request[0], /\\/api\\/market\\/crypto\\/symbols\\/$/);
+    assert.deepEqual(request[1].params, { query: "btc", limit: 20 });
+  } finally {
+    axios.get = originalGet;
   }
 });

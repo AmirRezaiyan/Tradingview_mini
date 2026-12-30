@@ -43,6 +43,8 @@ npm run build
 
 VWAP uses supplied candle volume and resets its cumulative value at each UTC calendar day by default. Pass `{ session: "all" }` to aggregate the complete supplied candle range instead. Forex candles may not include volume, in which case the VWAP calculation returns no values.
 
+The symbol picker keeps a small default shortlist and queries the configured market-data providers as you type. If a validly formatted symbol is not in provider suggestions, it can still be opened directly and validated by the market-data endpoint.
+
 For backend provider keys, API routes, and shared-note ownership behavior, see the [backend README](../backend/README.md).
 
 ## Browser storage
