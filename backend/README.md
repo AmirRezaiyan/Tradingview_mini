@@ -23,7 +23,14 @@ The SQLite database is created locally by migrations. The local database file is
 
 `.env.example` lists the supported settings and explicitly opts into `DEBUG=True` plus local Vite CORS origins for development. Without a `DEBUG` environment value, settings default to `DEBUG=False` and require a strong `SECRET_KEY` and exact `ALLOWED_HOSTS`. For deployment, explicitly provide those values and set the required `CORS_ALLOWED_ORIGINS` when the frontend uses another origin. The CORS allow-header list includes `X-Note-Owner-Token`, which the frontend sends to identify the browser that owns a note. HTTPS redirect, secure cookies, and HSTS default on when debug is disabled; verify the TLS/proxy setup before deployment. Set `TRUST_X_FORWARDED_PROTO=True` only when a trusted proxy overwrites that header.
 
-The defaults use SQLite and per-process LocMemCache for simple local setup. `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `CACHE_BACKEND`, and `CACHE_LOCATION` allow choosing deployment backends. Install the matching backend driver/package separately before selecting one. LocMemCache does not share cache entries or throttle counts between worker processes.
+The defaults use SQLite and per-process LocMemCache for simple local setup. For multi-worker deployments, configure one shared Redis service for both market-data caching and DRF throttling:
+
+```dotenv
+CACHE_BACKEND=django.core.cache.backends.redis.RedisCache
+CACHE_LOCATION=redis://127.0.0.1:6379/1
+```
+
+The Redis Python client is included in the backend requirements. Keep Redis private to the application network and use an authenticated Redis URL when the service requires a password. `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `CACHE_BACKEND`, and `CACHE_LOCATION` allow choosing deployment backends. LocMemCache remains suitable for a single local development process, but it does not share cache entries or throttle counts between worker processes.
 
 Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, and `NOTES_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
 
