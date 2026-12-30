@@ -9,6 +9,7 @@ import IntervalSelector from "../components/IntervalSelector";
 import SymbolPicker from "../components/SymbolPicker";
 import api from "../api/api";
 import { requestErrorMessage } from "../api/requestErrorMessage";
+import { getLatestPriceRetryDelay, shouldRetryLatestPrice } from "../api/marketRequestPolicy";
 
 const PANELS = [
   { id: "chart", label: "Chart", icon: FaChartLine },
@@ -74,9 +75,8 @@ export default function Dashboard() {
         setPriceFetchedAt(typeof fetchedAt === "string" && Number.isFinite(Date.parse(fetchedAt)) ? fetchedAt : null);
         setPriceError("");
       } catch (error) {
-        const status = error?.response?.status;
-        shouldRetry = !status || status === 408 || status === 429 || status >= 500;
-        if (status === 429) retryDelay = 30000;
+        shouldRetry = shouldRetryLatestPrice(error);
+        retryDelay = getLatestPriceRetryDelay(error);
         if (!cancelled) {
           setPriceError(requestErrorMessage(error, "Unable to load the latest price."));
         }
