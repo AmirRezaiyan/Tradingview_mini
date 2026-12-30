@@ -534,6 +534,7 @@ export default function SymbolPicker({
               </button>
             </div>
           )}
+        </div>
         {/* Footer */}
         <div className="shrink-0 border-t border-gray-800 px-3 py-3 text-xs text-gray-300">
           Search suggestions are sourced from the market-data provider. Direct entries are validated when opened.

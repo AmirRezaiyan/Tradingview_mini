@@ -32,7 +32,7 @@ CACHE_LOCATION=redis://127.0.0.1:6379/1
 
 The Redis Python client is included in the backend requirements. Keep Redis private to the application network and use an authenticated Redis URL when the service requires a password. `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `CACHE_BACKEND`, and `CACHE_LOCATION` allow choosing deployment backends. LocMemCache remains suitable for a single local development process, but it does not share cache entries or throttle counts between worker processes.
 
-Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, and `NOTES_THROTTLE_RATE`, and `SYMBOL_SEARCH_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
+Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, `NOTES_THROTTLE_RATE`, and `SYMBOL_SEARCH_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
 
 ## Market API
 

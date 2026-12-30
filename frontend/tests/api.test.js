@@ -88,7 +88,7 @@ test("symbol search calls the matching market endpoint with query and limit", as
   try {
     const response = await api.searchSymbols("crypto", "btc", 20);
     assert.deepEqual(response.data.results, [{ symbol: "BTCUSDT" }]);
-    assert.match(request[0], /\\/api\\/market\\/crypto\\/symbols\\/$/);
+    assert.ok(request[0].endsWith("/api/market/crypto/symbols/"));
     assert.deepEqual(request[1].params, { query: "btc", limit: 20 });
   } finally {
     axios.get = originalGet;
