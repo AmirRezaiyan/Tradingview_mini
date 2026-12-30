@@ -1400,7 +1400,7 @@ export default function ChartContainer({
     if (marketType === "crypto" && streamConnectedRef.current) return;
     const price = Number(latestPrice);
     const current = lastCandleRef.current;
-    if (!current || !Number.isFinite(price) || price <= 0) return;
+    if (!Number.isFinite(price) || price <= 0) return;
 
     let periodStart;
     try {
@@ -1413,15 +1413,17 @@ export default function ChartContainer({
       console.warn("Unable to determine the active candle interval:", error);
       return;
     }
-    if (periodStart < current.time) return;
+    if (current && periodStart < current.time) return;
+
+    const startsNewPeriod = !current || periodStart > current.time;
     if (
-      periodStart === current.time
+      !startsNewPeriod
       && current.close === price
       && current.high >= price
       && current.low <= price
     ) return;
 
-    const next = periodStart === current.time
+    const next = !startsNewPeriod
       ? {
           ...current,
           high: Math.max(current.high, price),
@@ -1437,7 +1439,7 @@ export default function ChartContainer({
           ...(marketType === "crypto" ? { volume: 0 } : {}),
         };
 
-    if (periodStart > current.time && marketType === "forex") {
+    if (startsNewPeriod && marketType === "forex") {
       const periodKey = `${marketType}:${symbol}:${interval}:${periodStart}`;
       if (requestedPeriodRef.current !== periodKey) {
         requestedPeriodRef.current = periodKey;
