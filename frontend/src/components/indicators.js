@@ -1,10 +1,38 @@
 // frontend/src/components/indicators.js
 
+function isPositiveInteger(value) {
+  return Number.isInteger(value) && value > 0;
+}
+
+function hasValidCandles(candles, fields) {
+  if (!Array.isArray(candles) || candles.length === 0) return false;
+
+  return candles.every((candle) => {
+    if (!candle || typeof candle !== "object" || !Number.isFinite(candle.time) || candle.time < 0) {
+      return false;
+    }
+
+    return fields.every((field) => {
+      const value = Number(candle[field]);
+      return Number.isFinite(value) && (field === "volume" ? value >= 0 : value > 0);
+    });
+  });
+}
+
+function hasValidOhlc(candles) {
+  return hasValidCandles(candles, ["high", "low", "close"])
+    && candles.every((candle) => (
+      Number(candle.high) >= Number(candle.low)
+      && Number(candle.close) >= Number(candle.low)
+      && Number(candle.close) <= Number(candle.high)
+    ));
+}
+
 /**
  * Calculate Simple Moving Average (SMA)
  */
 export function calculateSMA(candles, period = 20) {
-  if (!candles || candles.length < period) {
+  if (!isPositiveInteger(period) || !hasValidCandles(candles, ["close"]) || candles.length < period) {
     console.warn("Not enough candles for SMA calculation");
     return [];
   }
@@ -14,7 +42,7 @@ export function calculateSMA(candles, period = 20) {
   for (let i = period - 1; i < candles.length; i++) {
     let sum = 0;
     for (let j = 0; j < period; j++) {
-      sum += candles[i - j].close;
+      sum += Number(candles[i - j].close);
     }
     const sma = sum / period;
     result.push({
@@ -30,7 +58,7 @@ export function calculateSMA(candles, period = 20) {
  * Calculate Exponential Moving Average (EMA)
  */
 export function calculateEMA(candles, period = 20) {
-  if (!candles || candles.length < period) {
+  if (!isPositiveInteger(period) || !hasValidCandles(candles, ["close"]) || candles.length < period) {
     console.warn("Not enough candles for EMA calculation");
     return [];
   }
@@ -41,7 +69,7 @@ export function calculateEMA(candles, period = 20) {
   // محاسبه اولین SMA به عنوان EMA اول
   let sum = 0;
   for (let i = 0; i < period; i++) {
-    sum += candles[i].close;
+    sum += Number(candles[i].close);
   }
   let ema = sum / period;
   
@@ -52,7 +80,7 @@ export function calculateEMA(candles, period = 20) {
   
   // محاسبه EMA برای بقیه کندل‌ها
   for (let i = period; i < candles.length; i++) {
-    ema = (candles[i].close - ema) * multiplier + ema;
+    ema = (Number(candles[i].close) - ema) * multiplier + ema;
     result.push({
       time: candles[i].time,
       value: ema,
@@ -75,7 +103,7 @@ function calculateRSIValue(avgGain, avgLoss) {
  * Calculate Relative Strength Index (RSI)
  */
 export function calculateRSI(candles, period = 14) {
-  if (!candles || candles.length < period + 1) {
+  if (!isPositiveInteger(period) || !hasValidCandles(candles, ["close"]) || candles.length < period + 1) {
     console.warn("Not enough candles for RSI calculation");
     return [];
   }
@@ -86,7 +114,7 @@ export function calculateRSI(candles, period = 14) {
   
   // محاسبه میانگین اولیه
   for (let i = 1; i <= period; i++) {
-    const change = candles[i].close - candles[i - 1].close;
+    const change = Number(candles[i].close) - Number(candles[i - 1].close);
     if (change > 0) {
       gains += change;
     } else {
@@ -129,7 +157,14 @@ export function calculateRSI(candles, period = 14) {
  * Calculate Moving Average Convergence Divergence (MACD)
  */
 export function calculateMACD(candles, fastPeriod = 12, slowPeriod = 26, signalPeriod = 9) {
-  if (!candles || candles.length < slowPeriod + signalPeriod) {
+  if (
+    !isPositiveInteger(fastPeriod)
+    || !isPositiveInteger(slowPeriod)
+    || !isPositiveInteger(signalPeriod)
+    || fastPeriod >= slowPeriod
+    || !hasValidCandles(candles, ["close"])
+    || candles.length < slowPeriod + signalPeriod - 1
+  ) {
     console.warn("Not enough candles for MACD calculation");
     return [];
   }
@@ -200,7 +235,13 @@ export function calculateMACD(candles, fastPeriod = 12, slowPeriod = 26, signalP
  * Calculate Bollinger Bands
  */
 export function calculateBollingerBands(candles, period = 20, stdDev = 2) {
-  if (!candles || candles.length < period) {
+  if (
+    !isPositiveInteger(period)
+    || !Number.isFinite(stdDev)
+    || stdDev < 0
+    || !hasValidCandles(candles, ["close"])
+    || candles.length < period
+  ) {
     console.warn("Not enough candles for Bollinger Bands calculation");
     return { upper: [], middle: [], lower: [] };
   }
@@ -216,7 +257,7 @@ export function calculateBollingerBands(candles, period = 20, stdDev = 2) {
     // محاسبه انحراف معیار
     let sumSquaredDiff = 0;
     for (let j = 0; j < period; j++) {
-      const diff = candles[i - j].close - smaValue;
+      const diff = Number(candles[i - j].close) - smaValue;
       sumSquaredDiff += diff * diff;
     }
     const standardDeviation = Math.sqrt(sumSquaredDiff / period);
@@ -247,19 +288,10 @@ export function calculateBollingerBands(candles, period = 20, stdDev = 2) {
  * Note: Requires volume data
  */
 export function calculateVWAP(candles) {
-  if (!Array.isArray(candles) || candles.length === 0) return [];
+  if (!hasValidOhlc(candles) || !hasValidCandles(candles, ["volume"])) return [];
 
   // VWAP is not meaningful when the data provider does not supply volume.
   // Do not silently substitute a volume of 1 and return a misleading average.
-  const hasValidVolume = candles.every((candle) => {
-    const volume = Number(candle?.volume);
-    return candle?.volume !== null
-      && candle?.volume !== undefined
-      && Number.isFinite(volume)
-      && volume >= 0;
-  });
-  if (!hasValidVolume) return [];
-
   const result = [];
   let cumulativePV = 0;
   let cumulativeVolume = 0;
@@ -292,7 +324,12 @@ export function calculateVWAP(candles) {
  * Calculate Stochastic Oscillator
  */
 export function calculateStochastic(candles, kPeriod = 14, dPeriod = 3) {
-  if (!candles || candles.length < kPeriod) {
+  if (
+    !isPositiveInteger(kPeriod)
+    || !isPositiveInteger(dPeriod)
+    || !hasValidOhlc(candles)
+    || candles.length < kPeriod
+  ) {
     console.warn("Not enough candles for Stochastic calculation");
     return { k: [], d: [] };
   }
@@ -305,11 +342,11 @@ export function calculateStochastic(candles, kPeriod = 14, dPeriod = 3) {
     let lowest = Infinity;
     
     for (let j = 0; j < kPeriod; j++) {
-      highest = Math.max(highest, candles[i - j].high);
-      lowest = Math.min(lowest, candles[i - j].low);
+      highest = Math.max(highest, Number(candles[i - j].high));
+      lowest = Math.min(lowest, Number(candles[i - j].low));
     }
     
-    const current = candles[i].close;
+    const current = Number(candles[i].close);
     // A flat high/low range has no price position; use a neutral reading.
     const k = highest === lowest
       ? 50
