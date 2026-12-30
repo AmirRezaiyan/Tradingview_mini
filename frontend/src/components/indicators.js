@@ -135,7 +135,7 @@ export function calculateRSI(candles, period = 14) {
   
   // محاسبه RSI برای بقیه کندل‌ها
   for (let i = period + 1; i < candles.length; i++) {
-    const change = candles[i].close - candles[i - 1].close;
+    const change = Number(candles[i].close) - Number(candles[i - 1].close);
     const gain = change > 0 ? change : 0;
     const loss = change < 0 ? Math.abs(change) : 0;
     
