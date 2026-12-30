@@ -8,17 +8,13 @@ import NotesPanel from "../components/NotesPanel";
 import IntervalSelector from "../components/IntervalSelector";
 import SymbolPicker from "../components/SymbolPicker";
 import api from "../api/api";
+import { requestErrorMessage } from "../api/requestErrorMessage";
 
 const PANELS = [
   { id: "chart", label: "Chart", icon: FaChartLine },
   { id: "watchlist", label: "Watchlist", icon: FaListUl },
   { id: "notes", label: "Notes", icon: FaStickyNote },
 ];
-
-function requestErrorMessage(error, fallback) {
-  const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message;
-  return typeof message === "string" && message.trim() ? message : fallback;
-}
 
 export default function Dashboard() {
   const [market, setMarket] = useState("crypto");

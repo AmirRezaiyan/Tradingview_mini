@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createChart } from "lightweight-charts";
 import api from "../api/api";
+import { requestErrorMessage } from "../api/requestErrorMessage";
 import ChartToolbar from "./ChartToolbar";
 // import IndicatorModal from "./IndicatorModal";
 import {
@@ -296,11 +297,6 @@ function normalizeAndSortCandles(raw) {
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
-}
-
-function requestErrorMessage(error, fallback) {
-  const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message;
-  return typeof message === "string" && message.trim() ? message : fallback;
 }
 
 function formatChartPrice(value) {
