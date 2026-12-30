@@ -1,6 +1,9 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { FaSearch, FaTimes } from "react-icons/fa";
+import api from "../api/api";
+import { requestErrorMessage } from "../api/requestErrorMessage";
+import { normalizeManualSymbol } from "./symbolSearch";
 
 const LS_KEY = "tvmini:favorites_v1";
 const FAVORITES_UPDATED_EVENT = "tvmini:favorites:updated";
@@ -73,6 +76,9 @@ export default function SymbolPicker({
   const [query, setQuery] = useState("");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [favorites, setFavorites] = useState(loadFavorites);
+  const [remoteResults, setRemoteResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
 
   const inputRef = useRef(null);
   const dialogRef = useRef(null);
@@ -189,14 +195,58 @@ export default function SymbolPicker({
     symbol.toLowerCase().includes(normalizedQuery)
   );
 
+  useEffect(() => {
+    if (!open || !normalizedQuery) {
+      setRemoteResults([]);
+      setSearchError("");
+      setSearchLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setRemoteResults([]);
+    setSearchLoading(true);
+    setSearchError("");
+
+    const timeoutId = setTimeout(async () => {
+      try {
+        const response = await api.searchSymbols(tab, normalizedQuery, 30, controller.signal);
+        const results = Array.isArray(response?.data?.results) ? response.data.results : [];
+        setRemoteResults(results.filter((item) => item && typeof item.symbol === "string"));
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setSearchError(requestErrorMessage(error, "Unable to search market symbols."));
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [open, tab, normalizedQuery]);
+
+  const manualSymbol = normalizeManualSymbol(tab, query);
+  const results = normalizedQuery
+    ? remoteResults
+    : filtered.map((symbol) => ({ symbol, name: "", exchange: "" }));
+  const exactResultExists = manualSymbol
+    ? results.some((item) => item.symbol.toUpperCase() === manualSymbol)
+    : false;
+  const canOpenManualSymbol = Boolean(
+    normalizedQuery && !searchLoading && manualSymbol && !exactResultExists
+  );
+
   // Keep keyboard selection inside the current result list.
   useEffect(() => {
     setActiveResultIndex((index) =>
-      filtered.length
-        ? Math.min(index, filtered.length - 1)
+      results.length
+        ? Math.min(index, results.length - 1)
         : 0
     );
-  }, [normalizedQuery, tab, filtered.length]);
+  }, [normalizedQuery, tab, results.length]);
 
   const handleSelect = (symbol) => {
     onSelect(tab, symbol);
@@ -236,29 +286,16 @@ export default function SymbolPicker({
   };
 
   const handleSearchKeyDown = (event) => {
-    if (event.key === "ArrowDown" && filtered.length) {
+    if (event.key === "ArrowDown" && results.length) {
       event.preventDefault();
-
-      setActiveResultIndex(
-        (index) => (index + 1) % filtered.length
-      );
-    } else if (
-      event.key === "ArrowUp" &&
-      filtered.length
-    ) {
+      setActiveResultIndex((index) => (index + 1) % results.length);
+    } else if (event.key === "ArrowUp" && results.length) {
       event.preventDefault();
-
-      setActiveResultIndex(
-        (index) =>
-          (index - 1 + filtered.length) %
-          filtered.length
-      );
-    } else if (
-      event.key === "Enter" &&
-      filtered[activeResultIndex]
-    ) {
+      setActiveResultIndex((index) => (index - 1 + results.length) % results.length);
+    } else if (event.key === "Enter") {
       event.preventDefault();
-      handleSelect(filtered[activeResultIndex]);
+      if (results[activeResultIndex]) handleSelect(results[activeResultIndex].symbol);
+      else if (canOpenManualSymbol) handleSelect(manualSymbol);
     }
   };
 
@@ -395,101 +432,90 @@ export default function SymbolPicker({
             role="status"
             aria-live="polite"
           >
-            {filtered.length
-              ? `${filtered.length} results. Highlighted ${
-                  filtered[activeResultIndex]
-                }. Use up and down arrows, then Enter to open.`
-              : "No matching curated symbols."}
+            {searchLoading
+              ? "Searching provider symbols."
+              : results.length
+                ? `${results.length} results. Highlighted ${results[activeResultIndex]?.symbol}. Use up and down arrows, then Enter to open.`
+                : canOpenManualSymbol
+                  ? `No provider matches yet. You can open ${manualSymbol} directly.`
+                  : searchError || "No matching symbols."}
           </div>
 
-          {!filtered.length && (
-            <div
-              className="p-4 text-sm text-gray-300"
-              role="status"
-              aria-live="polite"
-            >
-              No curated symbols match this search. Try a
-              ticker such as BTCUSDT or EUR/USD.
+          {searchLoading && (
+            <div className="p-4 text-sm text-gray-400" role="status" aria-live="polite">
+              Searching provider symbols...
             </div>
           )}
 
-          {filtered.length > 0 && (
-            <ul
-              id="symbol-search-results"
-              aria-label="Symbol results"
-              className="divide-y divide-gray-800"
-            >
-              {filtered.map((symbol, index) => {
-                const isCurrent =
-                  selectedMarket === tab &&
-                  selectedSymbol?.toUpperCase() ===
-                    symbol.toUpperCase();
+          {searchError && (
+            <div className="p-4 text-sm text-amber-300" role="alert">
+              {searchError}
+              {canOpenManualSymbol && (
+                <button type="button" onClick={() => handleSelect(manualSymbol)} className="mt-2 block rounded border border-amber-300/30 px-3 py-2 text-xs text-amber-100 hover:bg-amber-300/10">
+                  Open {manualSymbol} directly
+                </button>
+              )}
+            </div>
+          )}
 
+          {!searchLoading && !searchError && results.length === 0 && (
+            <div className="p-4 text-sm text-gray-300" role="status" aria-live="polite">
+              {canOpenManualSymbol ? (
+                <>
+                  No provider match found. You can still try this symbol:
+                  <button type="button" onClick={() => handleSelect(manualSymbol)} className="mt-2 block rounded border border-sky-300/30 px-3 py-2 text-xs text-sky-100 hover:bg-sky-300/10">
+                    Open {manualSymbol} directly
+                  </button>
+                </>
+              ) : (
+                "No matching symbols found."
+              )}
+            </div>
+          )}
+
+          {results.length > 0 && (
+            <ul id="symbol-search-results" aria-label="Symbol results" className="divide-y divide-gray-800">
+              {results.map((result, index) => {
+                const symbol = result.symbol;
+                const isCurrent = selectedMarket === tab && selectedSymbol?.toUpperCase() === symbol.toUpperCase();
                 const favorite = isFav(symbol);
 
                 return (
                   <li
                     key={symbol}
                     id={`symbol-result-${index}`}
-                    aria-current={
-                      isCurrent ? "true" : undefined
-                    }
+                    aria-current={isCurrent ? "true" : undefined}
                     className={`flex min-h-14 min-w-0 items-center justify-between gap-2 border-b p-3 hover:bg-[#0f1720] ${
-                      index === activeResultIndex
-                        ? "border-sky-400 bg-[#10202b]"
-                        : "border-gray-800"
+                      index === activeResultIndex ? "border-sky-400 bg-[#10202b]" : "border-gray-800"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                      <div className="truncate text-sm text-gray-100">
-                        {symbol}
-                      </div>
-
+                      <div className="truncate text-sm text-gray-100">{symbol}</div>
                       <div className="shrink-0 text-xs text-gray-400">
-                        • {tab}
+                        • {result.exchange || (tab === "crypto" ? "Crypto" : "Forex")}
                       </div>
-
-                      {isCurrent && (
-                        <span className="shrink-0 rounded border border-sky-400 px-1.5 py-0.5 text-xs text-sky-200">
-                          Current
-                        </span>
+                      {result.name && result.name.toUpperCase() !== symbol.toUpperCase() && (
+                        <span className="min-w-0 truncate text-xs text-gray-500">{result.name}</span>
                       )}
+                      {isCurrent && <span className="shrink-0 rounded border border-sky-400 px-1.5 py-0.5 text-xs text-sky-200">Current</span>}
                     </div>
-
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          toggleFavorite(symbol)
-                        }
-                        title={
-                          favorite
-                            ? "Remove from favorites"
-                            : "Add to favorites"
-                        }
-                        aria-label={
-                          favorite
-                            ? `Remove ${symbol} from favorites`
-                            : `Add ${symbol} to favorites`
-                        }
+                        onClick={() => toggleFavorite(symbol)}
+                        title={favorite ? "Remove from favorites" : "Add to favorites"}
+                        aria-label={favorite ? `Remove ${symbol} from favorites` : `Add ${symbol} to favorites`}
                         aria-pressed={favorite}
                         className={`flex h-10 w-10 items-center justify-center rounded text-xl leading-none transition-colors hover:bg-[#112022] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 ${
-                          favorite
-                            ? "text-yellow-300"
-                            : "text-gray-300"
+                          favorite ? "text-yellow-300" : "text-gray-300"
                         }`}
                       >
-                        <span aria-hidden="true">
-                          {favorite ? "★" : "☆"}
-                        </span>
+                        <span aria-hidden="true">{favorite ? "★" : "☆"}</span>
                       </button>
-
                       <button
                         type="button"
                         onClick={() => handleSelect(symbol)}
-                        onFocus={() =>
-                          setActiveResultIndex(index)
-                        }
+                        onFocus={() => setActiveResultIndex(index)}
                         className="min-h-10 rounded border border-green-500 bg-[#0b332a] px-3 py-2 text-xs text-green-100 hover:bg-[#104438] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-400"
                       >
                         Open
@@ -500,12 +526,18 @@ export default function SymbolPicker({
               })}
             </ul>
           )}
-        </div>
 
+          {canOpenManualSymbol && results.length > 0 && (
+            <div className="border-t border-gray-800 p-3">
+              <button type="button" onClick={() => handleSelect(manualSymbol)} className="w-full rounded border border-sky-300/30 px-3 py-2 text-xs text-sky-100 hover:bg-sky-300/10">
+                Open {manualSymbol} directly
+              </button>
+            </div>
+          )}
+        </div>
         {/* Footer */}
         <div className="shrink-0 border-t border-gray-800 px-3 py-3 text-xs text-gray-300">
-          Curated shortlist; actual symbol availability
-          depends on the market-data provider.
+          Search suggestions are sourced from the market-data provider. Direct entries are validated when opened.
         </div>
       </div>
     </div>

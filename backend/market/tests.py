@@ -13,9 +13,9 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 
 from .services.cache import cached_market_call
-from .services.binance_service import get_crypto_candles, get_latest_price
+from .services.binance_service import get_crypto_candles, get_latest_price, get_crypto_symbols
 from .services.candles import timestamp_to_seconds
-from .services.forex_service import get_forex_candles, get_forex_latest_price
+from .services.forex_service import get_forex_candles, get_forex_latest_price, get_forex_symbols
 from .services.http import ProviderError, create_session, get_json
 from backend.settings import env_bool, env_list
 
@@ -37,6 +37,52 @@ class MarketEndpointTests(TestCase):
 		self.assertEqual(invalid_interval.status_code, 400)
 		self.assertEqual(invalid_limit.status_code, 400)
 		self.assertEqual(invalid_forex_limit.status_code, 400)
+
+
+	@patch("market.views.get_crypto_symbols", return_value=[
+		{"symbol": "BTCUSDT", "name": "Bitcoin / Tether", "exchange": "Binance"},
+	])
+	def test_crypto_symbol_search_returns_provider_symbols(self, provider):
+		response = self.client.get("/api/market/crypto/symbols/?query=btc&limit=10")
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data["market"], "crypto")
+		self.assertEqual(response.data["query"], "BTC")
+		self.assertEqual(response.data["results"][0]["symbol"], "BTCUSDT")
+		provider.assert_called_once_with("BTC", 10)
+
+	@patch("market.views.get_forex_symbols", return_value=[
+		{"symbol": "EUR/USD", "name": "Euro / US Dollar", "exchange": "Forex"},
+	])
+	def test_forex_symbol_search_returns_currency_pairs(self, provider):
+		response = self.client.get("/api/market/forex/symbols/?query=eur%2Fusd")
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data["results"][0]["symbol"], "EUR/USD")
+		provider.assert_called_once_with("EUR/USD", 30)
+
+	def test_symbol_search_rejects_missing_and_invalid_queries(self):
+		missing = self.client.get("/api/market/crypto/symbols/")
+		invalid = self.client.get("/api/market/crypto/symbols/?query=BTC%2FUSDT")
+		self.assertEqual(missing.status_code, 400)
+		self.assertEqual(invalid.status_code, 400)
+
+	@patch("market.views.get_crypto_symbols", side_effect=ProviderError("provider_timeout"))
+	def test_symbol_search_returns_a_structured_provider_error(self, provider):
+		response = self.client.get("/api/market/crypto/symbols/?query=btc")
+		self.assertEqual(response.status_code, 504)
+		self.assertEqual(response.data["code"], "provider_timeout")
+		provider.assert_called_once()
+
+
+	@patch("market.views.get_crypto_symbols", return_value=[])
+	def test_symbol_search_uses_its_dedicated_rate_limit(self, provider):
+		with patch.object(ScopedRateThrottle, "THROTTLE_RATES", {"symbol_search": "1/minute"}):
+			cache.clear()
+			first = self.client.get("/api/market/crypto/symbols/?query=btc")
+			second = self.client.get("/api/market/crypto/symbols/?query=eth")
+
+		self.assertEqual(first.status_code, 200)
+		self.assertEqual(second.status_code, 429)
+		provider.assert_called_once_with("BTC", 30)
 
 	@patch("market.views.get_crypto_candles")
 	def test_candle_contract_passes_validated_limit_and_uses_cache(self, provider):
@@ -369,6 +415,65 @@ class ProviderServiceTests(TestCase):
 		self.assertIsNotNone(fetched_at.tzinfo)
 		self.assertEqual(fetched_at.utcoffset().total_seconds(), 0)
 		get_json_mock.assert_called_once()
+
+
+	@patch("market.services.binance_service.get_json")
+	def test_binance_symbol_search_uses_cached_active_spot_pairs(self, get_json_mock):
+		cache.clear()
+		get_json_mock.return_value = {
+			"symbols": [
+				{
+					"symbol": "BTCUSDT",
+					"baseAsset": "BTC",
+					"quoteAsset": "USDT",
+					"status": "TRADING",
+					"isSpotTradingAllowed": True,
+				},
+				{
+					"symbol": "BTCBUSD",
+					"baseAsset": "BTC",
+					"quoteAsset": "BUSD",
+					"status": "BREAK",
+					"isSpotTradingAllowed": True,
+				},
+				{
+					"symbol": "ETHUSDT",
+					"baseAsset": "ETH",
+					"quoteAsset": "USDT",
+					"status": "TRADING",
+					"isSpotTradingAllowed": True,
+				},
+			]
+		}
+
+		results = get_crypto_symbols("btc", limit=10)
+		cached_results = get_crypto_symbols("BTC", limit=10)
+
+		self.assertEqual([item["symbol"] for item in results], ["BTCUSDT"])
+		self.assertEqual(cached_results, results)
+		get_json_mock.assert_called_once()
+		self.assertEqual(get_json_mock.call_args.kwargs["params"]["permissions"], "SPOT")
+		self.assertEqual(get_json_mock.call_args.kwargs["params"]["symbolStatus"], "TRADING")
+
+	@override_settings(TWELVEDATA_KEY="test-key")
+	@patch("market.services.forex_service.get_json")
+	def test_forex_symbol_search_filters_currency_pairs_and_caches_provider_results(self, get_json_mock):
+		cache.clear()
+		get_json_mock.return_value = {
+			"data": [
+				{"symbol": "EUR/USD", "instrument_name": "Euro / US Dollar", "exchange": "Forex"},
+				{"symbol": "USDJPY", "instrument_name": "US Dollar / Japanese Yen", "exchange": "Forex"},
+				{"symbol": "AAPL", "instrument_name": "Apple Inc.", "exchange": "NASDAQ"},
+			]
+		}
+
+		results = get_forex_symbols("EUR USD", limit=10)
+		cached_results = get_forex_symbols("EURUSD", limit=10)
+
+		self.assertEqual([item["symbol"] for item in results], ["EUR/USD"])
+		self.assertEqual(cached_results, results)
+		get_json_mock.assert_called_once()
+		self.assertEqual(get_json_mock.call_args.kwargs["params"]["symbol"], "EURUSD")
 
 
 class ProviderHTTPTests(TestCase):

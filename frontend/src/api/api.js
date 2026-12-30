@@ -20,6 +20,12 @@ const api = {
       signal,
     }),
 
+  searchSymbols: (marketType, query, limit = 30, signal) =>
+    axios.get(`${BASE_URL}/${marketType}/symbols/`, {
+      params: { query, limit },
+      signal,
+    }),
+
   // Shared notes are visible to everyone; write operations require the creator's browser token.
   listNotes: (symbol, limit = 50) =>
     axios.get(NOTES_BASE, {

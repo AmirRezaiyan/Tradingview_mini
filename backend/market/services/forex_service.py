@@ -1,4 +1,5 @@
 import math
+import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -6,6 +7,7 @@ from django.conf import settings
 
 from .candles import normalize_candles
 from .http import ProviderError, get_json
+from .cache import cached_market_call
 
 
 TWELVE_BASE = "https://api.twelvedata.com"
@@ -117,3 +119,54 @@ def get_forex_latest_price(symbol):
         "timestamp": None,
         "fetched_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+def get_forex_symbols(query, limit=30):
+    """Search Twelve Data reference data and return physical currency pairs only."""
+    normalized_query = str(query).strip().upper()
+    provider_query = re.sub(r"[/_\s]+", "", normalized_query)
+    if not provider_query:
+        return []
+
+    def load_matches():
+        payload = get_json(
+            f"{TWELVE_BASE}/symbol_search",
+            params={
+                "symbol": provider_query,
+                "outputsize": min(120, max(10, int(limit) * 3)),
+                "apikey": _api_key(),
+            },
+        )
+        error = _check_provider_error(payload)
+        if error:
+            raise error
+        matches = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(matches, list):
+            raise ProviderError("invalid_provider_response", status_code=502)
+
+        results, seen = [], set()
+        for item in matches:
+            if not isinstance(item, dict) or not isinstance(item.get("symbol"), str):
+                continue
+            symbol = item["symbol"].strip().upper().replace("_", "/")
+            if len(symbol) == 6 and symbol.isalpha():
+                symbol = f"{symbol[:3]}/{symbol[3:]}"
+            if not re.fullmatch(r"[A-Z]{3}/[A-Z]{3}", symbol) or symbol in seen:
+                continue
+            seen.add(symbol)
+            name = item.get("instrument_name") or item.get("name") or symbol
+            exchange = item.get("exchange") or item.get("mic_code") or "Forex"
+            results.append({
+                "symbol": symbol,
+                "name": name if isinstance(name, str) else symbol,
+                "exchange": exchange if isinstance(exchange, str) else "Forex",
+            })
+        return results
+
+    matches = cached_market_call(f"market:symbols:forex:{provider_query}", 900, load_matches)
+    query_key = re.sub(r"[/_\s]+", "", normalized_query)
+    return [
+        item for item in matches
+        if query_key in item["symbol"].replace("/", "")
+        or query_key in re.sub(r"[^A-Z0-9]", "", item["name"].upper())
+    ][:max(1, min(int(limit), 50))]
