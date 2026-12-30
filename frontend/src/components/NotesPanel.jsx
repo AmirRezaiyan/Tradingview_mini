@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../api/api";
 import { requestErrorMessage } from "../api/requestErrorMessage";
+import { createNoteAndRefreshPage } from "../api/noteActions";
 import {
   createNoteOwnerBackup,
   getStoredNoteOwnerToken,
@@ -167,18 +168,23 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     setError("");
     setLoadFailed(false);
     try {
-      const res = await api.createNote(targetSymbol, content);
+      const result = await createNoteAndRefreshPage(api, targetSymbol, content, NOTES_PAGE_SIZE);
       if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
-      if (res?.data?.id == null || typeof res.data.symbol !== "string" || typeof res.data.content !== "string") {
-        throw new Error("The created note response was invalid.");
-      }
-      const listResponse = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE);
-      const page = parseNotesResponse(listResponse.data);
-      if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
-      setNotes(page.results);
-      setNotesSymbol(targetSymbol);
-      setNextPageUrl(page.results.length > 0 ? page.nextUrl : null);
+
       setText("");
+      if (result.page) {
+        setNotes(result.page.results);
+        setNotesSymbol(targetSymbol);
+        setNextPageUrl(result.page.results.length > 0 ? result.page.nextUrl : null);
+      } else {
+        setNotes((previous) => [
+          result.note,
+          ...previous.filter((note) => note.id !== result.note.id),
+        ]);
+        setNotesSymbol(targetSymbol);
+        setError("The note was saved, but the notes list could not be refreshed. Use Refresh to sync the latest list.");
+        setLoadFailed(false);
+      }
     } catch (err) {
       console.error("Failed to add note:", err);
       if (mountedRef.current && currentSymbolRef.current === targetSymbol) {
