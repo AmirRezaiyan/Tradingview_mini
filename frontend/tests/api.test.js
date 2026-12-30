@@ -77,6 +77,64 @@ test("notes list requests the requested page size with the browser owner token",
   }
 });
 
+
+test("public notes listing works when browser storage is unavailable", async () => {
+  const originalGet = axios.get;
+  const originalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const requests = [];
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("Storage is blocked by browser privacy settings.");
+    },
+  });
+  axios.get = async (...args) => {
+    requests.push(args);
+    return { data: { next: null, previous: null, results: [] } };
+  };
+
+  try {
+    await api.listNotes("BTCUSDT", 25);
+    await api.getNotesPage("/api/notes/?cursor=next-page");
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0][1].headers, {});
+    assert.deepEqual(requests[1][1].headers, {});
+  } finally {
+    axios.get = originalGet;
+    if (originalStorageDescriptor) {
+      Object.defineProperty(globalThis, "localStorage", originalStorageDescriptor);
+    } else {
+      delete globalThis.localStorage;
+    }
+  }
+});
+
+test("public notes listing does not require secure random generation", async () => {
+  const originalGet = axios.get;
+  const originalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let request;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: () => null },
+  });
+  axios.get = async (...args) => {
+    request = args;
+    return { data: { next: null, previous: null, results: [] } };
+  };
+
+  try {
+    await api.listNotes("EUR/USD");
+    assert.deepEqual(request[1].headers, {});
+  } finally {
+    axios.get = originalGet;
+    if (originalStorageDescriptor) {
+      Object.defineProperty(globalThis, "localStorage", originalStorageDescriptor);
+    } else {
+      delete globalThis.localStorage;
+    }
+  }
+});
+
 test("symbol search calls the matching market endpoint with query and limit", async () => {
   const originalGet = axios.get;
   let request;
