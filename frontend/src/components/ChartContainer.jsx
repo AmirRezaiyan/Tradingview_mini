@@ -134,6 +134,7 @@ export default function ChartContainer({
   const resizeObserverRef = useRef(null);
   const [lastCandle, setLastCandle] = useState(null);
   const lastCandleRef = useRef(null);
+  const latestStreamCandleRef = useRef(null);
   const [forexTimezone, setForexTimezone] = useState("UTC");
   const streamConnectedRef = useRef(false);
   const periodRefreshTimerRef = useRef(null);
@@ -168,7 +169,8 @@ export default function ChartContainer({
       : incoming;
 
     try {
-      candleSeriesRef.current.update(next);
+      if (current) candleSeriesRef.current.update(next);
+      else candleSeriesRef.current.setData([next]);
     } catch (error) {
       console.warn("Live candle update was rejected:", error);
       return;
@@ -1135,6 +1137,14 @@ export default function ChartContainer({
         }
 
         const normalized = normalizeAndSortCandles(rawCandles);
+        const streamedCandle = marketType === "crypto" ? latestStreamCandleRef.current : null;
+        if (
+          streamedCandle
+          && (!normalized.length || streamedCandle.time >= normalized[normalized.length - 1].time)
+        ) {
+          if (normalized.at(-1)?.time === streamedCandle.time) normalized[normalized.length - 1] = streamedCandle;
+          else normalized.push(streamedCandle);
+        }
         if (!normalized.length) {
           candleSeriesRef.current.setData([]);
           lastCandleRef.current = null;
@@ -1153,7 +1163,7 @@ export default function ChartContainer({
             });
             candleSeriesRef.current.setData([]);
             lastCandleRef.current = null;
-          setLastCandle(null);
+            setLastCandle(null);
             setCandlesData([]);
             setChartError("The chart response contained invalid candle times.");
             return;
@@ -1219,7 +1229,7 @@ export default function ChartContainer({
             console.error("Fallback setData also failed:", err2);
             candleSeriesRef.current.setData([]);
             lastCandleRef.current = null;
-          setLastCandle(null);
+            setLastCandle(null);
             setCandlesData([]);
             setChartError("Unable to render the chart data.");
           }
@@ -1231,7 +1241,7 @@ export default function ChartContainer({
           candleSeriesRef.current.setData([]);
         } catch (e) { }
         lastCandleRef.current = null;
-          setLastCandle(null);
+        setLastCandle(null);
         setCandlesData([]);
         setChartError(requestErrorMessage(err, "Unable to load chart data."));
       } finally {
@@ -1249,7 +1259,7 @@ export default function ChartContainer({
       candleSeriesRef.current.setData([]);
     } catch (e) { }
     lastCandleRef.current = null;
-          setLastCandle(null);
+    setLastCandle(null);
     setCandlesData([]);
     loadCandles();
 
@@ -1260,6 +1270,10 @@ export default function ChartContainer({
     };
   }, [symbol, marketType, interval, chartRetry]);
 
+
+  useEffect(() => {
+    latestStreamCandleRef.current = null;
+  }, [marketType, symbol, interval]);
 
   // Binance provides authoritative OHLCV updates for the active crypto candle.
   // The stream is reconnected with bounded exponential backoff; after a reconnect
@@ -1343,6 +1357,7 @@ export default function ChartContainer({
             || candle.low > Math.min(candle.open, candle.close, candle.high)
           ) return;
 
+          latestStreamCandleRef.current = candle;
           publishLiveCandleRef.current?.(candle);
         } catch (error) {
           console.warn("Ignoring malformed Binance kline event.");
@@ -1399,6 +1414,12 @@ export default function ChartContainer({
       return;
     }
     if (periodStart < current.time) return;
+    if (
+      periodStart === current.time
+      && current.close === price
+      && current.high >= price
+      && current.low <= price
+    ) return;
 
     const next = periodStart === current.time
       ? {
@@ -1431,7 +1452,7 @@ export default function ChartContainer({
     }
 
     publishLiveCandleRef.current?.(next);
-  }, [latestPrice, interval, marketType, forexTimezone, symbol]);
+  }, [latestPrice, interval, marketType, forexTimezone, symbol, lastCandle]);
 
   useEffect(() => {
     requestedPeriodRef.current = "";
