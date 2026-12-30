@@ -2490,9 +2490,12 @@ export default function ChartContainer({
           </div>
 
           {(chartError || latestPriceError) && (
-            <div className="flex flex-col gap-2 rounded-lg border border-rose-400/15 bg-rose-400/[0.05] px-3 py-2 text-[11px] text-rose-200 sm:flex-row sm:items-center sm:justify-between" role="alert">
-              <span className="min-w-0 break-words">{chartError ? `Chart: ${chartError}` : `Live price: ${latestPriceError}`}</span>
-              <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-col gap-2 rounded-lg border border-rose-400/15 bg-rose-400/[0.05] px-3 py-2 text-[11px] text-rose-200" role="alert" aria-live="polite">
+              <div className="flex flex-col gap-1">
+                {chartError && <p className="min-w-0 break-words">Chart: {chartError}</p>}
+                {latestPriceError && <p className="min-w-0 break-words">Live price: {latestPriceError}</p>}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {chartError && <button type="button" onClick={() => setChartRetry((retry) => retry + 1)} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry chart</button>}
                 {latestPriceError && <button type="button" onClick={onRetryLatestPrice} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry price</button>}
               </div>
