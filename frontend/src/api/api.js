@@ -21,11 +21,14 @@ const api = {
     }),
 
   // Shared notes are visible to everyone; write operations require the creator's browser token.
-  listNotes: (symbol, limit = 50, offset = 0) =>
+  listNotes: (symbol, limit = 50) =>
     axios.get(NOTES_BASE, {
-      params: { ...(symbol ? { symbol } : {}), limit, offset },
+      params: { ...(symbol ? { symbol } : {}), limit },
       headers: noteOwnerHeaders(),
     }),
+
+  getNotesPage: (url) =>
+    axios.get(url, { headers: noteOwnerHeaders() }),
 
   createNote: (symbol, content) =>
     axios.post(

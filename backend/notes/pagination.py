@@ -1,6 +1,8 @@
-from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.pagination import CursorPagination
 
 
-class NotePagination(LimitOffsetPagination):
-    default_limit = 50
-    max_limit = 100
+class NotePagination(CursorPagination):
+    page_size = 50
+    page_size_query_param = "limit"
+    max_page_size = 100
+    ordering = "-pk"
