@@ -13,9 +13,9 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 
 from .services.cache import cached_market_call
-from .services.binance_service import get_crypto_candles
+from .services.binance_service import get_crypto_candles, get_latest_price
 from .services.candles import timestamp_to_seconds
-from .services.forex_service import get_forex_candles
+from .services.forex_service import get_forex_candles, get_forex_latest_price
 from .services.http import ProviderError, create_session, get_json
 from backend.settings import env_bool, env_list
 
