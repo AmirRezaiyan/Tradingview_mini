@@ -124,7 +124,7 @@ def get_forex_latest_price(symbol):
 def get_forex_symbols(query, limit=30):
     """Search Twelve Data reference data and return physical currency pairs only."""
     normalized_query = str(query).strip().upper()
-    provider_query = normalized_query.replace(" ", "")
+    provider_query = re.sub(r"[/_\\s]+", "", normalized_query)
     if not provider_query:
         return []
 
@@ -168,5 +168,5 @@ def get_forex_symbols(query, limit=30):
     return [
         item for item in matches
         if query_key in item["symbol"].replace("/", "")
-        or query_key in item["name"].upper()
+        or query_key in re.sub(r"[^A-Z0-9]", "", item["name"].upper())
     ][:max(1, min(int(limit), 50))]
