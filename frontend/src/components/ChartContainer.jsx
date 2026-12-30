@@ -168,6 +168,8 @@ export default function ChartContainer({
   latestPriceLoading = false,
   latestPriceError = "",
   onRetryLatestPrice = () => {},
+  activeTool = null,
+  onActiveToolChange = () => {},
   activeIndicators = [],
   onActiveIndicatorsChange = () => {},
 }) {
@@ -186,7 +188,7 @@ export default function ChartContainer({
   const fadeTimeoutRef = useRef(null);
   const restoringTimeoutRef = useRef(null);
 
-  const [activeTool, setActiveTool] = useState(null);
+  const setActiveTool = onActiveToolChange;
   const [drawings, setDrawings] = useState([]);
   const [currentDrawing, setCurrentDrawing] = useState(null);
   const [showIndicatorModal, setShowIndicatorModal] = useState(false);
@@ -570,45 +572,23 @@ export default function ChartContainer({
     return () => window.removeEventListener("resize", closeMenusOnResize);
   }, []);
 
-  // -----------------------------------------------------------------------
-  // Toolbar event handling
-  // -----------------------------------------------------------------------
+  // Drawing tool state is controlled by the dashboard.
   useEffect(() => {
-    const handleToolSelect = (e) => {
-      const tool = e.detail?.tool ?? null;
-      if (tool === "eraser") {
-        setShowManageDrawings(true);
-        setActiveTool(null);
-        return;
-      }
-      if (isDrawingRef.current) {
-        isDrawingRef.current = false;
-        drawingMovedRef.current = false;
-        drawingPhaseRef.current = "idle";
-        drawingStateRef.current.currentDrawing = null;
-        setCurrentDrawing(null);
-        setChartInteraction(true);
-      }
-      setActiveTool(tool);
-      if (!tool) {
-        isDrawingRef.current = false;
-        drawingMovedRef.current = false;
-        drawingPhaseRef.current = "idle";
-        setCurrentDrawing(null);
-        setChartInteraction(true);
-      }
-    };
+    if (activeTool === "eraser") {
+      setShowManageDrawings(true);
+      setActiveTool(null);
+      return;
+    }
 
-    window.addEventListener("tvmini:tool:selected", handleToolSelect);
-    window.addEventListener("tvmini:toolSelected", handleToolSelect);
-    window.addEventListener("tvmini:tool", handleToolSelect);
-
-    return () => {
-      window.removeEventListener("tvmini:tool:selected", handleToolSelect);
-      window.removeEventListener("tvmini:toolSelected", handleToolSelect);
-      window.removeEventListener("tvmini:tool", handleToolSelect);
-    };
-  }, []);
+    if (isDrawingRef.current || !activeTool) {
+      isDrawingRef.current = false;
+      drawingMovedRef.current = false;
+      drawingPhaseRef.current = "idle";
+      drawingStateRef.current.currentDrawing = null;
+      setCurrentDrawing(null);
+      setChartInteraction(true);
+    }
+  }, [activeTool]);
 
   // -----------------------------------------------------------------------
   // Indicator calculation & display (با پشتیبانی کامل RSI و MACD در پنل جداگانه)
@@ -1220,7 +1200,7 @@ export default function ChartContainer({
   };
 
   const publishToolSelection = (tool) => {
-    window.dispatchEvent(new CustomEvent("tvmini:tool:selected", { detail: { tool } }));
+    setActiveTool(tool);
   };
 
   const cancelDrawingOperation = () => {
@@ -2308,7 +2288,7 @@ export default function ChartContainer({
 
           <div className="tv-chart-toolbar-row flex min-w-0 flex-col gap-2 border-t border-white/[0.06] pt-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="tv-chart-tools-scroll min-w-0 overflow-x-auto pb-0.5">
-              <ChartToolbar />
+              <ChartToolbar activeTool={activeTool} onSelectTool={setActiveTool} />
             </div>
             <div className="tv-chart-actions flex min-w-0 flex-wrap items-center gap-1.5">
               <button

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import {
   FaRuler,
   FaArrowsAltH,
@@ -15,20 +15,10 @@ const TOOL_LIST = [
   { id: "brush", name: "Brush", shortName: "Brush", icon: <FaMagic /> },
 ];
 
-export default function ChartToolbar({ initialTool = null, onSelectTool } = {}) {
-  const [active, setActive] = useState(initialTool);
-
-  useEffect(() => {
-    const syncActiveTool = (event) => setActive(event.detail?.tool ?? null);
-    window.addEventListener("tvmini:tool:selected", syncActiveTool);
-    return () => window.removeEventListener("tvmini:tool:selected", syncActiveTool);
-  }, []);
-
+export default function ChartToolbar({ activeTool = null, onSelectTool = () => {} } = {}) {
   const handleClick = (tool) => {
-    const next = active === tool ? null : tool;
-    setActive(next);
-    window.dispatchEvent(new CustomEvent("tvmini:tool:selected", { detail: { tool: next } }));
-    onSelectTool?.(next);
+    const next = activeTool === tool ? null : tool;
+    onSelectTool(next);
   };
 
   return (
@@ -36,7 +26,7 @@ export default function ChartToolbar({ initialTool = null, onSelectTool } = {}) 
       <span className="tv-drawing-tools__caption">DRAW</span>
       <div className="tv-drawing-tools__track">
         {TOOL_LIST.map((tool) => {
-          const isActive = active === tool.id;
+          const isActive = activeTool === tool.id;
           return (
             <button
               key={tool.id}
@@ -53,10 +43,10 @@ export default function ChartToolbar({ initialTool = null, onSelectTool } = {}) 
           );
         })}
       </div>
-      {active && (
+      {activeTool && (
         <span className="tv-drawing-tools__active" aria-live="polite">
           <span className="tv-drawing-tools__dot" />
-          {TOOL_LIST.find((tool) => tool.id === active)?.name}
+          {TOOL_LIST.find((tool) => tool.id === activeTool)?.name}
           <span className="tv-drawing-tools__hint">Esc to cancel</span>
         </span>
       )}

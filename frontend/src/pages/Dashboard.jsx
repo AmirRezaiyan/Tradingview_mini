@@ -27,6 +27,7 @@ export default function Dashboard() {
   const [priceRetry, setPriceRetry] = useState(0);
   const [wideLayout, setWideLayout] = useState(false);
   const [activeIndicators, setActiveIndicators] = useState([]);
+  const [activeTool, setActiveTool] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("chart");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -96,9 +97,7 @@ export default function Dashboard() {
   }, [chartVisible, market, symbol, priceRetry]);
 
   const clearDrawingTool = useCallback(() => {
-    window.dispatchEvent(
-      new CustomEvent("tvmini:tool:selected", { detail: { tool: null } })
-    );
+    setActiveTool(null);
   }, []);
 
   const selectPanel = useCallback((panel) => {
@@ -113,6 +112,11 @@ export default function Dashboard() {
     setActivePrice(null);
     setActivePanel("chart");
     setSearchOpen(false);
+  }, [clearDrawingTool]);
+
+  const handleIntervalChange = useCallback((nextInterval) => {
+    clearDrawingTool();
+    setInterval(nextInterval);
   }, [clearDrawingTool]);
 
   const toggleWorkspaceNavigation = useCallback(() => {
@@ -189,7 +193,7 @@ export default function Dashboard() {
         </div>
 
         <div className="min-w-0 lg:max-w-[560px] lg:flex-1">
-          <IntervalSelector value={interval} onChange={setInterval} />
+          <IntervalSelector value={interval} onChange={handleIntervalChange} />
         </div>
       </section>
 
@@ -240,6 +244,8 @@ export default function Dashboard() {
               latestPrice={activePrice}
               latestPriceFetchedAt={priceFetchedAt}
               latestPriceLoading={priceLoading}
+              activeTool={activeTool}
+              onActiveToolChange={setActiveTool}
               latestPriceError={priceError}
               onRetryLatestPrice={() => setPriceRetry((retry) => retry + 1)}
               activeIndicators={activeIndicators}
