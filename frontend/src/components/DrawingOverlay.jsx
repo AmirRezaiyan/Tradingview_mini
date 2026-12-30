@@ -19,7 +19,6 @@ export default function DrawingOverlay({
     const top = chartSize?.top ?? 0;
 
     const HANDLE_RADIUS = 6;
-    const HIT_THRESHOLD = 12;
     const SELECTION_STROKE_WIDTH = 1.5;
 
     return allDrawings.map((drawing, idx) => {
