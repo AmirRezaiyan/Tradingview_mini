@@ -269,11 +269,23 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     if (!file) return;
 
     try {
+      if (file.size > 16 * 1024) {
+        throw new Error("The ownership backup file is unexpectedly large.");
+      }
       const content = await file.text();
       const currentToken = getStoredNoteOwnerToken();
+      let incomingToken = content.trim();
+      try {
+        const payload = JSON.parse(incomingToken);
+        if (payload?.format === "tradingview-mini-note-owner" && payload?.version === 1) {
+          incomingToken = payload.token;
+        }
+      } catch {
+        // Raw 64-character owner tokens are also accepted.
+      }
       if (
         currentToken
-        && currentToken !== content.trim()
+        && currentToken !== incomingToken
         && !window.confirm("Replacing this browser's ownership key can remove access to notes created with its current key. Continue?")
       ) {
         setOwnershipMessage("Ownership key restore cancelled.");
