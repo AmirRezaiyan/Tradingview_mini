@@ -168,3 +168,19 @@ test("VWAP accepts numeric-string volume values and zero-volume prefixes", () =>
 
   assert.deepEqual(values, [{ time: 2, value: 20 }]);
 });
+
+test("MACD produces its first signal and histogram point at the minimum candle count", () => {
+  const minimumCandles = candlesFromCloses(
+    Array.from({ length: 34 }, (_, index) => 100 + Math.sin(index / 3) * 5 + index),
+  );
+  const belowMinimum = minimumCandles.slice(0, 33);
+
+  assert.deepEqual(calculateMACD(belowMinimum, 12, 26, 9), []);
+  const result = calculateMACD(minimumCandles, 12, 26, 9);
+
+  assert.equal(result.macd.length, 9);
+  assert.equal(result.signal.length, 1);
+  assert.equal(result.histogram.length, 1);
+  assert.ok(Number.isFinite(result.signal[0].value));
+  assert.ok(Number.isFinite(result.histogram[0].value));
+});
