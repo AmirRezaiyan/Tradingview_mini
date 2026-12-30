@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../api/api";
 import { requestErrorMessage } from "../api/requestErrorMessage";
+import {
+  createNoteOwnerBackup,
+  getStoredNoteOwnerToken,
+  restoreNoteOwnerBackup,
+} from "../api/noteOwnership";
 
 const NOTES_PAGE_SIZE = 50;
 
@@ -46,6 +51,8 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [ownershipMessage, setOwnershipMessage] = useState("");
+  const ownershipFileRef = useRef(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -237,12 +244,89 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     }
   };
 
+
+  const handleExportOwnership = () => {
+    try {
+      const backup = createNoteOwnerBackup();
+      const blob = new Blob([backup], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "tradingview-mini-note-owner-key.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setOwnershipMessage("Ownership backup downloaded. Store it somewhere private and separate from this browser.");
+    } catch (backupError) {
+      setOwnershipMessage(backupError.message || "Unable to export the ownership backup.");
+    }
+  };
+
+  const handleImportOwnership = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const content = await file.text();
+      const currentToken = getStoredNoteOwnerToken();
+      if (
+        currentToken
+        && currentToken !== content.trim()
+        && !window.confirm("Replacing this browser's ownership key can remove access to notes created with its current key. Continue?")
+      ) {
+        setOwnershipMessage("Ownership key restore cancelled.");
+        return;
+      }
+
+      restoreNoteOwnerBackup(content);
+      setOwnershipMessage("Ownership key restored. Reloading shared notes...");
+      setEditingNoteId(null);
+      setEditText("");
+      setReloadKey((key) => key + 1);
+    } catch (restoreError) {
+      setOwnershipMessage(restoreError.message || "Unable to restore the ownership backup.");
+    }
+  };
+
   return (
     <aside aria-label="Notes" className="flex h-full w-full min-w-0 flex-col bg-[#071017] p-3 text-gray-100 sm:p-4">
       <h3 className="mb-1 text-sm text-gray-300">Notes</h3>
-      <p className="mb-3 text-xs leading-5 text-gray-500">
-        Notes are visible to everyone using this backend. Only the browser that created a note can edit or delete it. Keep this browser's site data to retain ownership.
+      <p className="mb-2 text-xs leading-5 text-gray-500">
+        Notes are visible to everyone using this backend. Only the browser holding the owner key can edit or delete them.
       </p>
+      <div className="mb-3 rounded-lg border border-white/[0.06] bg-white/[0.025] p-2.5">
+        <p className="text-[11px] leading-5 text-slate-400">
+          Back up the owner key to keep access after clearing browser data or moving to another device. Treat the backup like a password: anyone with it can edit and delete your notes.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportOwnership}
+            className="rounded border border-white/[0.1] bg-white/[0.05] px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-white/[0.1]"
+          >
+            Download owner key
+          </button>
+          <button
+            type="button"
+            onClick={() => ownershipFileRef.current?.click()}
+            className="rounded border border-white/[0.1] bg-white/[0.05] px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-white/[0.1]"
+          >
+            Restore owner key
+          </button>
+          <input
+            ref={ownershipFileRef}
+            type="file"
+            accept=".json,.txt,application/json,text/plain"
+            className="hidden"
+            onChange={handleImportOwnership}
+          />
+        </div>
+        {ownershipMessage && (
+          <p className="mt-2 text-[10px] leading-4 text-slate-400" role="status">{ownershipMessage}</p>
+        )}
+      </div>
 
       <div className="mb-3">
         <div className="mb-1 text-xs text-gray-300">
