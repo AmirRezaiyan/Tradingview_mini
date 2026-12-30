@@ -95,7 +95,7 @@ The repository includes a single-host Docker Compose stack with a Gunicorn-serve
 4. Run `docker compose up --build -d`. The frontend listens on `APP_PORT` (default `8080`); the backend and Redis remain internal to the Compose network.
 5. Check `/api/health/live/` and `/api/health/ready/` through the public host.
 
-The deployment keeps SQLite because the project currently uses SQLite. It is intended for a single application host and a modest write workload; multiple app replicas sharing a SQLite file are not supported. Back up the `sqlite_data` volume regularly. Redis data is stored in its own named volume. Database migrations run when the backend container starts.
+The default deployment keeps SQLite and is intended for a single application host with a modest write workload; multiple app replicas must not share a SQLite file. For a PostgreSQL-backed deployment, set `POSTGRES_PASSWORD` and run `docker compose -f compose.yaml -f compose.postgres.yaml up --build -d`. The overlay adds a health-checked PostgreSQL service, selects Django's PostgreSQL backend, and persists the database in a dedicated named volume. Redis remains the shared cache for either database choice. Database migrations run when the backend container starts.
 
 The bundled Nginx configuration applies baseline browser security headers and proxies API/admin traffic to Django. TLS certificates and certificate renewal belong to the trusted edge proxy and are not included in this stack.
 
