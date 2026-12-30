@@ -85,6 +85,20 @@ Notes use an anonymous browser ownership token because the project has no accoun
 - **Forex:** set `TWELVEDATA_KEY` in `backend/.env`. Without it, forex requests return a provider-not-configured response.
 - Backend settings, API routes, provider behavior, response formats, and additional configuration options are documented in [backend/README.md](backend/README.md).
 
+## Docker deployment
+
+The repository includes a single-host Docker Compose stack with a Gunicorn-served Django API, SQLite on a persistent named volume, Redis for shared caching/throttling, and an Nginx-served React frontend.
+
+1. Install Docker Engine and the Docker Compose plugin.
+2. Set `SECRET_KEY` to a unique random value of at least 50 characters and `ALLOWED_HOSTS` to the public hostname. Optionally set `TWELVEDATA_KEY`.
+3. Put a trusted TLS reverse proxy in front of the frontend service. It must forward the original scheme in `X-Forwarded-Proto` and overwrite any client-supplied value.
+4. Run `docker compose up --build -d`. The frontend listens on `APP_PORT` (default `8080`); the backend and Redis remain internal to the Compose network.
+5. Check `/api/health/live/` and `/api/health/ready/` through the public host.
+
+The deployment keeps SQLite because the project currently uses SQLite. It is intended for a single application host and a modest write workload; multiple app replicas sharing a SQLite file are not supported. Back up the `sqlite_data` volume regularly. Redis data is stored in its own named volume. Database migrations run when the backend container starts.
+
+The bundled Nginx configuration applies baseline browser security headers and proxies API/admin traffic to Django. TLS certificates and certificate renewal belong to the trusted edge proxy and are not included in this stack.
+
 ## Useful commands
 
 From `frontend/`:
