@@ -124,14 +124,15 @@ def get_forex_latest_price(symbol):
 def get_forex_symbols(query, limit=30):
     """Search Twelve Data reference data and return physical currency pairs only."""
     normalized_query = str(query).strip().upper()
-    if not normalized_query:
+    provider_query = normalized_query.replace(" ", "")
+    if not provider_query:
         return []
 
     def load_matches():
         payload = get_json(
             f"{TWELVE_BASE}/symbol_search",
             params={
-                "symbol": normalized_query,
+                "symbol": provider_query,
                 "outputsize": min(120, max(10, int(limit) * 3)),
                 "apikey": _api_key(),
             },
@@ -162,8 +163,8 @@ def get_forex_symbols(query, limit=30):
             })
         return results
 
-    matches = cached_market_call(f"market:symbols:forex:{normalized_query}", 900, load_matches)
-    query_key = normalized_query.replace("/", "").replace("_", "")
+    matches = cached_market_call(f"market:symbols:forex:{provider_query}", 900, load_matches)
+    query_key = re.sub(r"[/_\\s]+", "", normalized_query)
     return [
         item for item in matches
         if query_key in item["symbol"].replace("/", "")
