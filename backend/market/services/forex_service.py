@@ -1,5 +1,5 @@
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -111,4 +111,9 @@ def get_forex_latest_price(symbol):
         raise ProviderError("invalid_provider_data", status_code=502) from None
     if not math.isfinite(price) or price <= 0:
         raise ProviderError("invalid_provider_data", status_code=502)
-    return {"symbol": symbol.upper(), "price": price, "timestamp": None}
+    return {
+        "symbol": symbol.upper(),
+        "price": price,
+        "timestamp": None,
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+    }

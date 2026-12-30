@@ -57,7 +57,7 @@ Candle responses keep the existing object envelope. Candle `time` is a Unix time
 }
 ```
 
-Latest price responses retain `symbol`, `price`, and `timestamp`. Providers do not supply a normalized quote timestamp in this adapter, so `timestamp` remains `null`; clients must not treat a latest-price snapshot as a complete OHLC candle.
+Latest price responses include `symbol`, `price`, `timestamp`, and `fetched_at`. Providers do not supply a normalized quote timestamp in this adapter, so `timestamp` remains `null`; `fetched_at` is the UTC time when this backend retrieved the quote. Clients must not treat a latest-price snapshot as a complete OHLC candle.
 
 Invalid client parameters return HTTP 400. Provider timeouts return 504; rate limits/unavailability return sanitized 502/503 responses. Responses do not include raw provider messages, URLs, credentials, or Python exceptions.
 

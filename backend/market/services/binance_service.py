@@ -1,4 +1,6 @@
 # market/services/binance_service.py
+from datetime import datetime, timezone
+
 from django.conf import settings
 
 from .candles import normalize_candles
@@ -43,4 +45,9 @@ def get_latest_price(symbol):
             raise ValueError
     except (KeyError, TypeError, ValueError, OverflowError):
         raise ProviderError("invalid_provider_data", status_code=502) from None
-    return {"symbol": data.get("symbol", symbol.upper()), "price": price, "timestamp": None}
+    return {
+        "symbol": data.get("symbol", symbol.upper()),
+        "price": price,
+        "timestamp": None,
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+    }

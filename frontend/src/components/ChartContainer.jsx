@@ -290,6 +290,7 @@ export default function ChartContainer({
   symbol = "BTCUSDT",
   interval = "1h",
   latestPrice = null,
+  latestPriceFetchedAt = null,
   latestPriceLoading = false,
   latestPriceError = "",
   onRetryLatestPrice = () => {},
@@ -2267,6 +2268,11 @@ export default function ChartContainer({
                 <div className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-emerald-400">
                   {latestPriceLoading && latestPrice == null ? "Loading..." : latestPrice != null ? formatChartPrice(latestPrice) : latestPriceError ? "Unavailable" : "—"}
                 </div>
+                {latestPriceFetchedAt && (
+                  <p className="mt-1 text-[9px] text-slate-600">
+                    Retrieved {new Date(latestPriceFetchedAt).toLocaleTimeString()}
+                  </p>
+                )}
               </div>
             </div>
           </div>
