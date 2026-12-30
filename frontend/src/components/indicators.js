@@ -13,7 +13,16 @@ function hasValidCandles(candles, fields) {
     }
 
     return fields.every((field) => {
-      const value = Number(candle[field]);
+      const rawValue = candle[field];
+      if (
+        rawValue === null
+        || rawValue === undefined
+        || (typeof rawValue === "string" && rawValue.trim() === "")
+      ) {
+        return false;
+      }
+
+      const value = Number(rawValue);
       return Number.isFinite(value) && (field === "volume" ? value >= 0 : value > 0);
     });
   });
