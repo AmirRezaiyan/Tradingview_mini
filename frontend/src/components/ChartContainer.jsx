@@ -289,7 +289,10 @@ export default function ChartContainer({
   marketType = "crypto",
   symbol = "BTCUSDT",
   interval = "1h",
-  onLivePrice,
+  latestPrice = null,
+  latestPriceLoading = false,
+  latestPriceError = "",
+  onRetryLatestPrice = () => {},
   activeIndicators = [],
   onActiveIndicatorsChange = () => {},
 }) {
@@ -300,10 +303,6 @@ export default function ChartContainer({
   const svgRef = useRef(null);
   const resizeObserverRef = useRef(null);
   const [lastCandle, setLastCandle] = useState(null);
-  const [latestPrice, setLatestPrice] = useState(null);
-  const [latestPriceError, setLatestPriceError] = useState("");
-  const [latestPriceLoading, setLatestPriceLoading] = useState(false);
-  const [latestPriceRetry, setLatestPriceRetry] = useState(0);
   const [loading, setLoading] = useState(false);
   const [chartError, setChartError] = useState("");
   const [chartRetry, setChartRetry] = useState(0);
@@ -2148,65 +2147,6 @@ export default function ChartContainer({
     });
   }, [candlesData]);
 
-  useEffect(() => {
-    onLivePrice?.(latestPrice);
-  }, [latestPrice, onLivePrice]);
-
-  // -----------------------------------------------------------------------
-  // Live update
-  // -----------------------------------------------------------------------
-  useEffect(() => {
-    let cancelled = false;
-    let timeoutId;
-    const controller = new AbortController();
-    setLatestPrice(null);
-    setLatestPriceError("");
-
-    const updateLatest = async () => {
-      // Do not keep polling a missing/invalid endpoint (for example HTTP 404).
-      // Network errors, rate limits, timeouts, and server errors remain retryable.
-      let shouldRetry = true;
-      let retryDelay = 10000;
-      setLatestPriceLoading(true);
-      try {
-        const res = await api.getLatestPrice(marketType, symbol, controller.signal);
-        const priceRaw = res?.data?.price;
-        const price = Number(priceRaw);
-        if (!Number.isFinite(price) || price <= 0) {
-          throw new Error("The latest-price response did not contain a valid price.");
-        }
-        if (cancelled) return;
-        setLatestPrice(price);
-        setLatestPriceError("");
-      } catch (err) {
-        const status = err?.response?.status;
-        shouldRetry = !status || status === 408 || status === 429 || status >= 500;
-        if (status === 429) retryDelay = 30000;
-
-        if (!cancelled) {
-          console.error("Latest price fetch failed:", {
-            status: status ?? "network error",
-            url: err?.config?.url,
-            baseURL: err?.config?.baseURL,
-            message: err?.message,
-          });
-          setLatestPriceError(requestErrorMessage(err, "Unable to load the latest price."));
-        }
-      } finally {
-        if (!cancelled) {
-          setLatestPriceLoading(false);
-          if (shouldRetry) timeoutId = setTimeout(updateLatest, retryDelay);
-        }
-      }
-    };
-
-    updateLatest();
-    return () => {
-      cancelled = true;
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [marketType, symbol, interval, latestPriceRetry]);
 
   const priceColor = lastCandle
     ? lastCandle.close >= lastCandle.open
@@ -2336,7 +2276,7 @@ export default function ChartContainer({
               <span className="min-w-0 break-words">{chartError ? `Chart: ${chartError}` : `Live price: ${latestPriceError}`}</span>
               <div className="flex shrink-0 items-center gap-2">
                 {chartError && <button type="button" onClick={() => setChartRetry((retry) => retry + 1)} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry chart</button>}
-                {latestPriceError && <button type="button" onClick={() => setLatestPriceRetry((retry) => retry + 1)} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry price</button>}
+                {latestPriceError && <button type="button" onClick={onRetryLatestPrice} className="rounded-md border border-rose-300/20 px-2 py-1.5 hover:bg-rose-300/10">Retry price</button>}
               </div>
             </div>
           )}

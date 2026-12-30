@@ -7,6 +7,7 @@ import ChartContainer from "../components/ChartContainer";
 import NotesPanel from "../components/NotesPanel";
 import IntervalSelector from "../components/IntervalSelector";
 import SymbolPicker from "../components/SymbolPicker";
+import api from "../api/api";
 
 const PANELS = [
   { id: "chart", label: "Chart", icon: FaChartLine },
@@ -14,16 +15,85 @@ const PANELS = [
   { id: "notes", label: "Notes", icon: FaStickyNote },
 ];
 
+function requestErrorMessage(error, fallback) {
+  const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 export default function Dashboard() {
   const [market, setMarket] = useState("crypto");
   const [symbol, setSymbol] = useState("BTCUSDT");
   const [interval, setInterval] = useState("1h");
   const [activePrice, setActivePrice] = useState(null);
+  const [priceLoading, setPriceLoading] = useState(false);
+  const [priceError, setPriceError] = useState("");
+  const [priceRetry, setPriceRetry] = useState(0);
+  const [wideLayout, setWideLayout] = useState(false);
   const [activeIndicators, setActiveIndicators] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activePanel, setActivePanel] = useState("chart");
   const [searchOpen, setSearchOpen] = useState(false);
+
   const searchButtonRef = useRef(null);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 1536px)");
+    const updateLayout = () => setWideLayout(mediaQuery.matches);
+    updateLayout();
+    mediaQuery.addEventListener("change", updateLayout);
+    return () => mediaQuery.removeEventListener("change", updateLayout);
+  }, []);
+
+  const chartVisible = activePanel === "chart" || wideLayout;
+
+  useEffect(() => {
+    if (!chartVisible) {
+      setPriceLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    let timeoutId;
+    const controller = new AbortController();
+
+    setActivePrice(null);
+    setPriceError("");
+    setPriceLoading(true);
+
+    const updatePrice = async () => {
+      let shouldRetry = true;
+      let retryDelay = 10000;
+      try {
+        const response = await api.getLatestPrice(market, symbol, controller.signal);
+        const price = Number(response?.data?.price);
+        if (!Number.isFinite(price) || price <= 0) {
+          throw new Error("The latest-price response did not contain a valid price.");
+        }
+        if (cancelled) return;
+        setActivePrice(price);
+        setPriceError("");
+      } catch (error) {
+        const status = error?.response?.status;
+        shouldRetry = !status || status === 408 || status === 429 || status >= 500;
+        if (status === 429) retryDelay = 30000;
+        if (!cancelled) {
+          setPriceError(requestErrorMessage(error, "Unable to load the latest price."));
+        }
+      } finally {
+        if (!cancelled) {
+          setPriceLoading(false);
+          if (shouldRetry) timeoutId = setTimeout(updatePrice, retryDelay);
+        }
+      }
+    };
+
+    updatePrice();
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [chartVisible, market, symbol, priceRetry]);
 
   const clearDrawingTool = useCallback(() => {
     window.dispatchEvent(
@@ -167,7 +237,10 @@ export default function Dashboard() {
               marketType={market}
               symbol={symbol}
               interval={interval}
-              onLivePrice={setActivePrice}
+              latestPrice={activePrice}
+              latestPriceLoading={priceLoading}
+              latestPriceError={priceError}
+              onRetryLatestPrice={() => setPriceRetry((retry) => retry + 1)}
               activeIndicators={activeIndicators}
               onActiveIndicatorsChange={setActiveIndicators}
               key={`${market}-${symbol}-${interval}`}
