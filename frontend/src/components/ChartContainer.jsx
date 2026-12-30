@@ -5,6 +5,7 @@ import { requestErrorMessage } from "../api/requestErrorMessage";
 import ChartToolbar from "./ChartToolbar";
 import DrawingOverlay from "./DrawingOverlay";
 import IndicatorModal from "./IndicatorModal";
+import { setIndicatorLegend } from "./indicatorLegend";
 import {
   calculateSMA,
   calculateEMA,
@@ -728,7 +729,10 @@ export default function ChartContainer({
               const lastPoint = rsiSafeData.at(-1);
               const lastValue = lastPoint ? (lastPoint.value ?? lastPoint.v ?? lastPoint.y ?? lastPoint.close ?? null) : null;
               const legend = existingPanel.container.querySelector('.indicator-legend');
-              if (legend) legend.innerHTML = `RSI(${period}) <span style="color:#9C27B0; margin-left:8px">${(lastValue != null && !isNaN(lastValue)) ? Number(lastValue).toFixed(2) : '–'}</span>`;
+              setIndicatorLegend(legend, [
+                { text: `RSI(${period})` },
+                { text: (lastValue != null && Number.isFinite(Number(lastValue))) ? Number(lastValue).toFixed(2) : "–", color: "#9C27B0", marginLeft: "8px" },
+              ]);
               break;
             }
             if (!rsiSafeData.length) break;
@@ -809,7 +813,10 @@ export default function ChartContainer({
                 legend.style.zIndex = 99;
                 rsiContainer.appendChild(legend);
               }
-              legend.innerHTML = `RSI(${period}) <span style="color:#9C27B0; margin-left:8px">${(lastVal != null && !isNaN(lastVal)) ? Number(lastVal).toFixed(2) : '–'}</span>`;
+              setIndicatorLegend(legend, [
+                { text: `RSI(${period})` },
+                { text: (lastVal != null && Number.isFinite(Number(lastVal))) ? Number(lastVal).toFixed(2) : "–", color: "#9C27B0", marginLeft: "8px" },
+              ]);
             } catch (e) { /* ignore legend failures */ }
 
             const rsiPanel = {
@@ -842,7 +849,11 @@ export default function ChartContainer({
               const lastD = dData.at(-1)?.value;
               const legend = existingPanel.container.querySelector(".indicator-legend");
               if (legend) {
-                legend.innerHTML = `Stochastic (${kPeriod}, ${dPeriod}) <span style="color:#38bdf8; margin-left:8px">K: ${lastK != null ? Number(lastK).toFixed(2) : "–"}</span><span style="color:#f59e0b; margin-left:8px">D: ${lastD != null ? Number(lastD).toFixed(2) : "–"}</span>`;
+                setIndicatorLegend(legend, [
+                  { text: `Stochastic (${kPeriod}, ${dPeriod})` },
+                  { text: `K: ${lastK != null && Number.isFinite(Number(lastK)) ? Number(lastK).toFixed(2) : "–"}`, color: "#38bdf8", marginLeft: "8px" },
+                  { text: `D: ${lastD != null && Number.isFinite(Number(lastD)) ? Number(lastD).toFixed(2) : "–"}`, color: "#f59e0b", marginLeft: "8px" },
+                ]);
               }
               break;
             }
@@ -927,7 +938,11 @@ export default function ChartContainer({
               zIndex: 99,
               whiteSpace: "nowrap",
             });
-            legend.innerHTML = `Stochastic (${kPeriod}, ${dPeriod}) <span style="color:#38bdf8; margin-left:8px">K: ${Number(kData.at(-1).value).toFixed(2)}</span><span style="color:#f59e0b; margin-left:8px">D: ${dData.length ? Number(dData.at(-1).value).toFixed(2) : "–"}</span>`;
+            setIndicatorLegend(legend, [
+              { text: `Stochastic (${kPeriod}, ${dPeriod})` },
+              { text: `K: ${Number.isFinite(Number(kData.at(-1)?.value)) ? Number(kData.at(-1).value).toFixed(2) : "–"}`, color: "#38bdf8", marginLeft: "8px" },
+              { text: `D: ${dData.length && Number.isFinite(Number(dData.at(-1)?.value)) ? Number(dData.at(-1).value).toFixed(2) : "–"}`, color: "#f59e0b", marginLeft: "8px" },
+            ]);
             stochContainer.appendChild(legend);
 
             const panel = {
@@ -961,12 +976,12 @@ export default function ChartContainer({
               const lastSignal = updatedSignalArr.at(-1)?.value;
               const lastHistogram = updatedHistArr.at(-1)?.value;
               const legend = existingPanel.container.querySelector('.indicator-legend');
-              if (legend) legend.innerHTML = `
-                <div style="font-weight:600">MACD ${fast} ${slow} close</div>
-                <div style="color:#2b7cd3">MACD: ${lastMacd != null ? Number(lastMacd).toFixed(2) : '–'}</div>
-                <div style="color:#ff9800">Signal: ${lastSignal != null ? Number(lastSignal).toFixed(2) : '–'}</div>
-                <div style="color:${lastHistogram != null && lastHistogram >= 0 ? '#26a69a' : '#ef5350'}">Hist: ${lastHistogram != null ? Number(lastHistogram).toFixed(2) : '–'}</div>
-              `;
+              setIndicatorLegend(legend, [
+                { text: `MACD ${fast} ${slow} close`, weight: "600" },
+                { text: `MACD: ${lastMacd != null && Number.isFinite(Number(lastMacd)) ? Number(lastMacd).toFixed(2) : "–"}`, color: "#2b7cd3" },
+                { text: `Signal: ${lastSignal != null && Number.isFinite(Number(lastSignal)) ? Number(lastSignal).toFixed(2) : "–"}`, color: "#ff9800" },
+                { text: `Hist: ${lastHistogram != null && Number.isFinite(Number(lastHistogram)) ? Number(lastHistogram).toFixed(2) : "–"}`, color: lastHistogram != null && lastHistogram >= 0 ? "#26a69a" : "#ef5350" },
+              ]);
               break;
             }
             if (candlesData.length < slow + signal - 1) break;
@@ -1099,12 +1114,12 @@ export default function ChartContainer({
                 legend.style.zIndex = 99;
                 macdContainer.appendChild(legend);
               }
-              legend.innerHTML = `
-    <div style="font-weight:600">MACD ${fast} ${slow} close</div>
-    <div style="color:#2b7cd3">MACD: ${(lastMacd != null && !isNaN(lastMacd)) ? Number(lastMacd).toFixed(2) : '–'}</div>
-    <div style="color:#ff9800">Signal: ${(lastSig != null && !isNaN(lastSig)) ? Number(lastSig).toFixed(2) : '–'}</div>
-    <div style="color:${(lastHist != null && lastHist >= 0) ? '#26a69a' : '#ef5350'}">Hist: ${(lastHist != null && !isNaN(lastHist)) ? Number(lastHist).toFixed(2) : '–'}</div>
-  `;
+              setIndicatorLegend(legend, [
+                { text: `MACD ${fast} ${slow} close`, weight: "600" },
+                { text: `MACD: ${lastMacd != null && Number.isFinite(Number(lastMacd)) ? Number(lastMacd).toFixed(2) : "–"}`, color: "#2b7cd3" },
+                { text: `Signal: ${lastSig != null && Number.isFinite(Number(lastSig)) ? Number(lastSig).toFixed(2) : "–"}`, color: "#ff9800" },
+                { text: `Hist: ${lastHist != null && Number.isFinite(Number(lastHist)) ? Number(lastHist).toFixed(2) : "–"}`, color: lastHist != null && lastHist >= 0 ? "#26a69a" : "#ef5350" },
+              ]);
             } catch (e) { /* ignore legend errors */ }
 
 
