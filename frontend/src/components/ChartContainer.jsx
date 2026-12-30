@@ -19,7 +19,6 @@ import {
   updateIndicatorParameters,
 } from "./indicatorParams";
 
-// اگر IndicatorModal فایل جداگانه ندارید، از این استفاده کنید:
 import { FaChartLine } from "react-icons/fa";
 import "./ChartContainer.css";
 
@@ -2205,8 +2204,6 @@ export default function ChartContainer({
     }
     setSelectedId(null);
   };
-
-
 
   useEffect(() => {
     persistDrawings(drawings);
