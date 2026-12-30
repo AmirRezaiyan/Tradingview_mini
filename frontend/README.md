@@ -41,6 +41,8 @@ npm run build
 - `VITE_API_BASE_URL`: Django API origin, for example `http://127.0.0.1:8000`.
 - `VITE_API_PROXY_TARGET`: optional backend target for the Vite `/api` development proxy when `VITE_API_BASE_URL` is empty.
 
+VWAP uses supplied candle volume and resets its cumulative value at each UTC calendar day by default. Pass `{ session: "all" }` to aggregate the complete supplied candle range instead. Forex candles may not include volume, in which case the VWAP calculation returns no values.
+
 For backend provider keys, API routes, and shared-note ownership behavior, see the [backend README](../backend/README.md).
 
 ## Browser storage

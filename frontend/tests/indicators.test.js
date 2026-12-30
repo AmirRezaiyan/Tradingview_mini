@@ -108,3 +108,45 @@ test("moving-average and RSI calculations normalize numeric-string close values"
   assert.ok(ema.every(({ value }) => Number.isFinite(value)));
   assert.ok(rsi.every(({ value }) => Number.isFinite(value)));
 });
+
+test("VWAP resets cumulative price and volume at each UTC-day session", () => {
+  const candles = [
+    { time: 86_399, high: 12, low: 8, close: 10, volume: 1 },
+    { time: 86_400, high: 102, low: 98, close: 100, volume: 1 },
+    { time: 86_460, high: 202, low: 198, close: 200, volume: 3 },
+  ];
+
+  const values = calculateVWAP(candles);
+  assert.deepEqual(values, [
+    { time: 86_399, value: 10 },
+    { time: 86_400, value: 100 },
+    { time: 86_460, value: 175 },
+  ]);
+});
+
+test("VWAP can explicitly aggregate the full supplied range", () => {
+  const candles = [
+    { time: 86_399, high: 12, low: 8, close: 10, volume: 1 },
+    { time: 86_400, high: 102, low: 98, close: 100, volume: 1 },
+  ];
+
+  const values = calculateVWAP(candles, { session: "all" });
+  assert.equal(values.length, 2);
+  assert.equal(values[1].value, 55);
+});
+
+test("VWAP rejects an unknown session mode", () => {
+  const candles = [
+    { time: 1, high: 12, low: 8, close: 10, volume: 1 },
+  ];
+  assert.deepEqual(calculateVWAP(candles, { session: "weekly-ish" }), []);
+});
+
+test("VWAP uses the default UTC-day session when options are null", () => {
+  const candles = [
+    { time: 86_399, high: 12, low: 8, close: 10, volume: 1 },
+    { time: 86_400, high: 102, low: 98, close: 100, volume: 1 },
+  ];
+
+  assert.equal(calculateVWAP(candles, null)[1].value, 100);
+});

@@ -287,7 +287,9 @@ export function calculateBollingerBands(candles, period = 20, stdDev = 2) {
  * Calculate Volume Weighted Average Price (VWAP)
  * Note: Requires volume data
  */
-export function calculateVWAP(candles) {
+export function calculateVWAP(candles, options = {}) {
+  const session = options?.session ?? "utc-day";
+  if (!["utc-day", "all"].includes(session)) return [];
   if (!hasValidOhlc(candles) || !hasValidCandles(candles, ["volume"])) return [];
 
   // VWAP is not meaningful when the data provider does not supply volume.
@@ -295,8 +297,16 @@ export function calculateVWAP(candles) {
   const result = [];
   let cumulativePV = 0;
   let cumulativeVolume = 0;
+  let activeSession = null;
 
   for (const candle of candles) {
+    const sessionKey = session === "all" ? "all" : Math.floor(candle.time / 86400);
+    if (sessionKey !== activeSession) {
+      cumulativePV = 0;
+      cumulativeVolume = 0;
+      activeSession = sessionKey;
+    }
+
     const high = Number(candle.high);
     const low = Number(candle.low);
     const close = Number(candle.close);
