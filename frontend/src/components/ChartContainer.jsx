@@ -969,7 +969,7 @@ export default function ChartContainer({
               `;
               break;
             }
-            if (candlesData.length < slow + signal) break;
+            if (candlesData.length < slow + signal - 1) break;
 
             // Mount MACD in the dedicated indicator dock, below the price chart.
             const panelsParent = indicatorDockRef.current;
