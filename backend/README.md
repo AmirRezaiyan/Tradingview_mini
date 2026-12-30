@@ -32,7 +32,7 @@ CACHE_LOCATION=redis://127.0.0.1:6379/1
 
 The Redis Python client is included in the backend requirements. Keep Redis private to the application network and use an authenticated Redis URL when the service requires a password. `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `CACHE_BACKEND`, and `CACHE_LOCATION` allow choosing deployment backends. LocMemCache remains suitable for a single local development process, but it does not share cache entries or throttle counts between worker processes.
 
-Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, and `NOTES_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
+Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, and `NOTES_THROTTLE_RATE`, and `SYMBOL_SEARCH_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
 
 ## Market API
 
@@ -42,6 +42,8 @@ Existing routes and response envelopes are preserved:
 - `GET /api/market/forex/?symbol=EUR%2FUSD&interval=1h&limit=200`
 - `GET /api/market/crypto/latest_price/?symbol=BTCUSDT`
 - `GET /api/market/forex/latest_price/?symbol=EUR%2FUSD`
+- `GET /api/market/crypto/symbols/?query=BTC&limit=30`
+- `GET /api/market/forex/symbols/?query=EUR&limit=30`
 
 Supported intervals for both markets are `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w`, and `1M`. Forex intervals map to TwelveData `1min`, `5min`, `15min`, `30min`, `1h`, `4h`, `1day`, `1week`, and `1month`. Forex symbols accept slash, underscore, or compact three-letter pairs and normalize to the slash form; the provider determines whether a syntactically valid pair is listed. Crypto limits range from 1 to 1000; forex limits range from 1 to 5000. Both default to 200.
 
@@ -58,6 +60,8 @@ Candle responses keep the existing object envelope. Candle `time` is a Unix time
 ```
 
 Latest price responses include `symbol`, `price`, `timestamp`, and `fetched_at`. Providers do not supply a normalized quote timestamp in this adapter, so `timestamp` remains `null`; `fetched_at` is the UTC time when this backend retrieved the quote. Clients must not treat a latest-price snapshot as a complete OHLC candle.
+
+Symbol search uses Binance exchange information for active SPOT pairs and Twelve Data's `/symbol_search` reference endpoint for physical currency pairs. Binance's tradable symbol list is cached for one hour; Twelve Data search responses are cached per query for 15 minutes. Provider search results are suggestions; the market-data endpoints remain authoritative when a symbol is opened.
 
 Invalid client parameters return HTTP 400. Provider timeouts return 504; rate limits/unavailability return sanitized 502/503 responses. Responses do not include raw provider messages, URLs, credentials, or Python exceptions.
 

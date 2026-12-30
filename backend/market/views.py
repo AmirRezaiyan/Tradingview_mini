@@ -6,10 +6,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .serializers import MarketDataQuerySerializer
-from .services.binance_service import get_crypto_candles, get_latest_price
+from .serializers import MarketDataQuerySerializer, SymbolSearchQuerySerializer
+from .services.binance_service import get_crypto_candles, get_latest_price, get_crypto_symbols
 from .services.cache import cached_market_call
-from .services.forex_service import get_forex_candles, get_forex_latest_price
+from .services.forex_service import get_forex_candles, get_forex_latest_price, get_forex_symbols
 from .services.http import ProviderError
 
 
@@ -107,3 +107,30 @@ class LatestPriceView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         return Response(data)
+
+class SymbolSearchView(APIView):
+    throttle_scope = "symbol_search"
+    throttle_classes = [AnonRateThrottle, ScopedRateThrottle]
+
+    def get(self, request, market_type):
+        if market_type not in {"crypto", "forex"}:
+            return Response({"error": "Supported markets are crypto and forex."}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = SymbolSearchQuerySerializer(data=request.query_params, context={"market_type": market_type})
+        if not serializer.is_valid():
+            return Response(
+                {"error": "Invalid symbol search parameters.", "details": serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        params = serializer.validated_data
+        searcher = get_crypto_symbols if market_type == "crypto" else get_forex_symbols
+        try:
+            results = searcher(params["query"], params["limit"])
+        except ProviderError as error:
+            return provider_error_response(error)
+        except Exception as error:
+            logger.error("Unexpected symbol search failure (%s)", type(error).__name__)
+            return Response(
+                {"error": "Symbol search is temporarily unavailable.", "code": "symbol_search_error"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        return Response({"market": market_type, "query": params["query"], "results": results})

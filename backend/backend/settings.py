@@ -167,6 +167,7 @@ REST_FRAMEWORK = {
         "anon": os.getenv("ANON_THROTTLE_RATE", "600/hour"),
         "market_data": os.getenv("MARKET_THROTTLE_RATE", "120/minute"),
         "notes": os.getenv("NOTES_THROTTLE_RATE", "120/minute"),
+        "symbol_search": os.getenv("SYMBOL_SEARCH_THROTTLE_RATE", "60/minute"),
     },
 }
 

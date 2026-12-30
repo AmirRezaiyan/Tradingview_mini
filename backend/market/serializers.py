@@ -38,3 +38,21 @@ class MarketDataQuerySerializer(serializers.Serializer):
 
         attrs["symbol"] = symbol
         return attrs
+
+class SymbolSearchQuerySerializer(serializers.Serializer):
+    query = serializers.CharField(min_length=1, max_length=32, trim_whitespace=True)
+    limit = serializers.IntegerField(min_value=1, max_value=50, default=30)
+
+    def validate(self, attrs):
+        market_type = self.context.get("market_type")
+        query = attrs["query"].strip().upper()
+        if market_type == "crypto":
+            if not re.fullmatch(r"[A-Z0-9]{1,20}", query):
+                raise serializers.ValidationError({"query": "Search crypto symbols using letters and numbers only."})
+        elif market_type == "forex":
+            if not re.fullmatch(r"[A-Z0-9/_ ]{1,32}", query):
+                raise serializers.ValidationError({"query": "Search forex pairs using letters, numbers, slashes, or underscores."})
+        else:
+            raise serializers.ValidationError({"market_type": "Supported markets are crypto and forex."})
+        attrs["query"] = query
+        return attrs
