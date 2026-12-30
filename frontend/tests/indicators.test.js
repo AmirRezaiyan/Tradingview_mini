@@ -150,3 +150,21 @@ test("VWAP uses the default UTC-day session when options are null", () => {
 
   assert.equal(calculateVWAP(candles, null)[1].value, 100);
 });
+
+test("VWAP rejects null, undefined, and blank volume values", () => {
+  const candle = { time: 1, high: 12, low: 8, close: 10, volume: 1 };
+
+  assert.deepEqual(calculateVWAP([{ ...candle, volume: null }]), []);
+  assert.deepEqual(calculateVWAP([{ ...candle, volume: undefined }]), []);
+  assert.deepEqual(calculateVWAP([{ ...candle, volume: "" }]), []);
+  assert.deepEqual(calculateVWAP([{ ...candle, volume: "   " }]), []);
+});
+
+test("VWAP accepts numeric-string volume values and zero-volume prefixes", () => {
+  const values = calculateVWAP([
+    { time: 1, high: 12, low: 8, close: 10, volume: 0 },
+    { time: 2, high: 22, low: 18, close: 20, volume: "2" },
+  ]);
+
+  assert.deepEqual(values, [{ time: 2, value: 20 }]);
+});
