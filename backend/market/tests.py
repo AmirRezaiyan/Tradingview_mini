@@ -200,33 +200,33 @@ class MarketEndpointTests(TestCase):
 		provider.assert_called_once()
 
 
-    def test_concurrent_identical_market_requests_share_one_provider_call(self):
-        cache.clear()
-        loader_started = threading.Event()
-        release_loader = threading.Event()
-        calls = 0
-        calls_lock = threading.Lock()
+	def test_concurrent_identical_market_requests_share_one_provider_call(self):
+		cache.clear()
+		loader_started = threading.Event()
+		release_loader = threading.Event()
+		calls = 0
+		calls_lock = threading.Lock()
 
-        def loader():
-            nonlocal calls
-            with calls_lock:
-                calls += 1
-            loader_started.set()
-            release_loader.wait(timeout=2)
-            return {"symbol": "BTCUSDT", "price": 100.0}
+		def loader():
+			nonlocal calls
+			with calls_lock:
+				calls += 1
+			loader_started.set()
+			release_loader.wait(timeout=2)
+			return {"symbol": "BTCUSDT", "price": 100.0}
 
-        with ThreadPoolExecutor(max_workers=6) as executor:
-            first = executor.submit(cached_market_call, "market:latest:crypto:BTCUSDT", 30, loader)
-            self.assertTrue(loader_started.wait(timeout=1))
-            followers = [
-                executor.submit(cached_market_call, "market:latest:crypto:BTCUSDT", 30, loader)
-                for _ in range(5)
-            ]
-            release_loader.set()
-            results = [first.result(timeout=3), *(future.result(timeout=3) for future in followers)]
+		with ThreadPoolExecutor(max_workers=6) as executor:
+			first = executor.submit(cached_market_call, "market:latest:crypto:BTCUSDT", 30, loader)
+			self.assertTrue(loader_started.wait(timeout=1))
+			followers = [
+				executor.submit(cached_market_call, "market:latest:crypto:BTCUSDT", 30, loader)
+				for _ in range(5)
+			]
+			release_loader.set()
+			results = [first.result(timeout=3), *(future.result(timeout=3) for future in followers)]
 
-        self.assertEqual(calls, 1)
-        self.assertTrue(all(result == results[0] for result in results))
+		self.assertEqual(calls, 1)
+		self.assertTrue(all(result == results[0] for result in results))
 
 
 class ProviderServiceTests(TestCase):
