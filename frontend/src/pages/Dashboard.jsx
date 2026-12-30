@@ -25,6 +25,7 @@ export default function Dashboard() {
   const [symbol, setSymbol] = useState("BTCUSDT");
   const [interval, setInterval] = useState("1h");
   const [activePrice, setActivePrice] = useState(null);
+  const [priceFetchedAt, setPriceFetchedAt] = useState(null);
   const [priceLoading, setPriceLoading] = useState(false);
   const [priceError, setPriceError] = useState("");
   const [priceRetry, setPriceRetry] = useState(0);
@@ -57,6 +58,7 @@ export default function Dashboard() {
     const controller = new AbortController();
 
     setActivePrice(null);
+    setPriceFetchedAt(null);
     setPriceError("");
     setPriceLoading(true);
 
@@ -71,6 +73,8 @@ export default function Dashboard() {
         }
         if (cancelled) return;
         setActivePrice(price);
+        const fetchedAt = response?.data?.fetched_at;
+        setPriceFetchedAt(typeof fetchedAt === "string" && Number.isFinite(Date.parse(fetchedAt)) ? fetchedAt : null);
         setPriceError("");
       } catch (error) {
         const status = error?.response?.status;
@@ -238,6 +242,7 @@ export default function Dashboard() {
               symbol={symbol}
               interval={interval}
               latestPrice={activePrice}
+              latestPriceFetchedAt={priceFetchedAt}
               latestPriceLoading={priceLoading}
               latestPriceError={priceError}
               onRetryLatestPrice={() => setPriceRetry((retry) => retry + 1)}

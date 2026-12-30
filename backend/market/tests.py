@@ -13,9 +13,9 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 
 from .services.cache import cached_market_call
-from .services.binance_service import get_crypto_candles
+from .services.binance_service import get_crypto_candles, get_latest_price
 from .services.candles import timestamp_to_seconds
-from .services.forex_service import get_forex_candles
+from .services.forex_service import get_forex_candles, get_forex_latest_price
 from .services.http import ProviderError, create_session, get_json
 from backend.settings import env_bool, env_list
 
@@ -343,6 +343,32 @@ class ProviderServiceTests(TestCase):
 
 	def test_timestamp_normalizer_converts_millisecond_boundary(self):
 		self.assertEqual(timestamp_to_seconds(1_000_000_000_000), 1_000_000_000)
+
+
+	@patch("market.services.binance_service.get_json", return_value={"symbol": "BTCUSDT", "price": "123.45"})
+	def test_binance_latest_price_includes_utc_fetch_timestamp(self, get_json_mock):
+		from datetime import datetime
+
+		result = get_latest_price("BTCUSDT")
+		fetched_at = datetime.fromisoformat(result["fetched_at"])
+
+		self.assertEqual(result["timestamp"], None)
+		self.assertIsNotNone(fetched_at.tzinfo)
+		self.assertEqual(fetched_at.utcoffset().total_seconds(), 0)
+		get_json_mock.assert_called_once()
+
+	@override_settings(TWELVEDATA_KEY="test-key")
+	@patch("market.services.forex_service.get_json", return_value={"price": "1.08"})
+	def test_forex_latest_price_includes_utc_fetch_timestamp(self, get_json_mock):
+		from datetime import datetime
+
+		result = get_forex_latest_price("EUR/USD")
+		fetched_at = datetime.fromisoformat(result["fetched_at"])
+
+		self.assertEqual(result["timestamp"], None)
+		self.assertIsNotNone(fetched_at.tzinfo)
+		self.assertEqual(fetched_at.utcoffset().total_seconds(), 0)
+		get_json_mock.assert_called_once()
 
 
 class ProviderHTTPTests(TestCase):
