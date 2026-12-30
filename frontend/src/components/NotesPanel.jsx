@@ -19,7 +19,7 @@ function parseNotesResponse(data) {
 
   return {
     results,
-    hasMore: !Array.isArray(data) && Boolean(data.next),
+    nextUrl: !Array.isArray(data) && typeof data.next === "string" ? data.next : null,
   };
 }
 
@@ -40,8 +40,8 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [nextOffset, setNextOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
+  const [nextPageUrl, setNextPageUrl] = useState(null);
+  const hasMore = Boolean(nextPageUrl);
   const [saving, setSaving] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [editText, setEditText] = useState("");
@@ -68,8 +68,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       if (!currentSymbol) {
         setNotes([]);
         setNotesSymbol("");
-        setNextOffset(0);
-        setHasMore(false);
+        setNextPageUrl(null);
         setEditingNoteId(null);
         setEditText("");
         setText("");
@@ -83,8 +82,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       }
       if (loadedSymbolRef.current !== currentSymbol) {
         setNotes([]);
-        setNextOffset(0);
-        setHasMore(false);
+        setNextPageUrl(null);
         setEditingNoteId(null);
         setEditText("");
         setText("");
@@ -94,13 +92,12 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       setError("");
       setLoadFailed(false);
       try {
-        const res = await api.listNotes(currentSymbol, NOTES_PAGE_SIZE, 0);
+        const res = await api.listNotes(currentSymbol, NOTES_PAGE_SIZE);
         const page = parseNotesResponse(res.data);
         if (!cancelled) {
           setNotes(page.results);
           setNotesSymbol(currentSymbol);
-          setNextOffset(page.results.length);
-          setHasMore(page.hasMore && page.results.length > 0);
+          setNextPageUrl(page.results.length > 0 ? page.nextUrl : null);
         }
       } catch (err) {
         console.error("Failed to load notes:", err);
@@ -123,14 +120,14 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     if (!currentSymbol || !hasMore || loadingMoreRef.current) return;
 
     const targetSymbol = currentSymbol;
-    const targetOffset = nextOffset;
+    const targetPageUrl = nextPageUrl;
     const requestId = pageRequestIdRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     setError("");
 
     try {
-      const res = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE, targetOffset);
+      const res = await api.getNotesPage(targetPageUrl);
       const page = parseNotesResponse(res.data);
       if (!mountedRef.current || currentSymbolRef.current !== targetSymbol || requestId !== pageRequestIdRef.current) return;
 
@@ -142,8 +139,7 @@ export default function NotesPanel({ symbol, activeSymbol }) {
         ];
       });
       setNotesSymbol(targetSymbol);
-      setNextOffset(targetOffset + page.results.length);
-      setHasMore(page.hasMore && page.results.length > 0);
+      setNextPageUrl(page.results.length > 0 ? page.nextUrl : null);
     } catch (err) {
       console.error("Failed to load more notes:", err);
       if (mountedRef.current && currentSymbolRef.current === targetSymbol && requestId === pageRequestIdRef.current) {
@@ -170,19 +166,15 @@ export default function NotesPanel({ symbol, activeSymbol }) {
     try {
       const res = await api.createNote(targetSymbol, content);
       if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
-      if (res?.data?.id != null && typeof res.data.symbol === "string" && typeof res.data.content === "string") {
-        setNotes((prev) => [res.data, ...prev.filter((note) => note.id !== res.data.id)]);
-        setNotesSymbol(targetSymbol);
-        if (hasMore) setNextOffset((offset) => offset + 1);
-      } else {
-        const listResponse = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE, 0);
-        const page = parseNotesResponse(listResponse.data);
-        if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
-        setNotes(page.results);
-        setNotesSymbol(targetSymbol);
-        setNextOffset(page.results.length);
-        setHasMore(page.hasMore && page.results.length > 0);
+      if (res?.data?.id == null || typeof res.data.symbol !== "string" || typeof res.data.content !== "string") {
+        throw new Error("The created note response was invalid.");
       }
+      const listResponse = await api.listNotes(targetSymbol, NOTES_PAGE_SIZE);
+      const page = parseNotesResponse(listResponse.data);
+      if (!mountedRef.current || currentSymbolRef.current !== targetSymbol) return;
+      setNotes(page.results);
+      setNotesSymbol(targetSymbol);
+      setNextPageUrl(page.results.length > 0 ? page.nextUrl : null);
       setText("");
     } catch (err) {
       console.error("Failed to add note:", err);
@@ -201,7 +193,6 @@ export default function NotesPanel({ symbol, activeSymbol }) {
   const handleDelete = async (id) => {
     if (!currentSymbol || deletingIdsRef.current.has(id)) return;
     const targetSymbol = currentSymbol;
-    const wasLoadedNote = notes.some((note) => note.id === id);
     deletingIdsRef.current.add(id);
     setDeletingIds(new Set(deletingIdsRef.current));
     setError("");
@@ -209,9 +200,6 @@ export default function NotesPanel({ symbol, activeSymbol }) {
       await api.deleteNote(id);
       if (mountedRef.current && currentSymbolRef.current === targetSymbol) {
         setNotes((prev) => prev.filter((note) => note.id !== id));
-        if (wasLoadedNote && hasMore) {
-          setNextOffset((offset) => Math.max(0, offset - 1));
-        }
       }
     } catch (err) {
       console.error("Failed to delete note:", err);

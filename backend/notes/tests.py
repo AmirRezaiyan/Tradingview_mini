@@ -146,26 +146,51 @@ class SharedNotesAPITests(TestCase):
         self.assertEqual(blank.status_code, 400)
         self.assertEqual(too_long.status_code, 400)
 
-    def test_notes_list_uses_limit_offset_pagination(self):
+    def test_notes_list_uses_cursor_pagination_with_stable_ordering(self):
         for index in range(3):
             self.create_note(content=f"Note {index}")
 
         first_page = self.client.get(
-            "/api/notes/?symbol=BTCUSDT&limit=2&offset=0",
+            "/api/notes/?symbol=BTCUSDT&limit=2",
             HTTP_X_NOTE_OWNER_TOKEN=OWNER_A,
         )
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(len(first_page.data["results"]), 2)
+        self.assertIsNotNone(first_page.data["next"])
+
+        from urllib.parse import parse_qs, urlsplit
+        cursor = parse_qs(urlsplit(first_page.data["next"]).query)["cursor"][0]
         second_page = self.client.get(
-            "/api/notes/?symbol=BTCUSDT&limit=2&offset=2",
+            f"/api/notes/?symbol=BTCUSDT&limit=2&cursor={cursor}",
             HTTP_X_NOTE_OWNER_TOKEN=OWNER_A,
         )
 
-        self.assertEqual(first_page.status_code, 200)
-        self.assertEqual(first_page.data["count"], 3)
-        self.assertEqual(len(first_page.data["results"]), 2)
-        self.assertIsNotNone(first_page.data["next"])
         self.assertEqual(len(second_page.data["results"]), 1)
         self.assertIsNone(second_page.data["next"])
         self.assertIsNotNone(second_page.data["previous"])
+        self.assertFalse(
+            {note["id"] for note in first_page.data["results"]}
+            & {note["id"] for note in second_page.data["results"]}
+        )
+
+    def test_cursor_pagination_does_not_repeat_notes_when_new_notes_are_inserted(self):
+        for index in range(3):
+            self.create_note(content=f"Note {index}")
+
+        first_page = self.client.get("/api/notes/?limit=2", HTTP_X_NOTE_OWNER_TOKEN=OWNER_A)
+        first_ids = {note["id"] for note in first_page.data["results"]}
+        self.create_note(content="Inserted after first page")
+
+        from urllib.parse import parse_qs, urlsplit
+        cursor = parse_qs(urlsplit(first_page.data["next"]).query)["cursor"][0]
+        second_page = self.client.get(
+            f"/api/notes/?limit=2&cursor={cursor}",
+            HTTP_X_NOTE_OWNER_TOKEN=OWNER_A,
+        )
+
+        second_ids = {note["id"] for note in second_page.data["results"]}
+        self.assertTrue(second_ids.isdisjoint(first_ids))
+        self.assertIn(Note.objects.order_by("-pk").last().pk, second_ids)
 
     def test_notes_page_size_is_capped(self):
         Note.objects.bulk_create([
@@ -176,7 +201,6 @@ class SharedNotesAPITests(TestCase):
         response = self.client.get("/api/notes/?limit=1000")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 101)
         self.assertEqual(len(response.data["results"]), 100)
         self.assertIsNotNone(response.data["next"])
 
