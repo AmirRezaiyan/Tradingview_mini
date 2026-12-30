@@ -135,6 +135,15 @@ class MarketEndpointTests(TestCase):
 		self.assertEqual(second.status_code, 429)
 		provider.assert_called_once_with("BTC", 30)
 
+	@patch("market.views.get_crypto_candles", side_effect=ProviderError("provider_rate_limited", status_code=429))
+	def test_upstream_market_rate_limit_is_returned_as_http_429(self, provider):
+		response = self.client.get("/api/market/crypto/?symbol=BTCUSDT&interval=1h")
+
+		self.assertEqual(response.status_code, 429)
+		self.assertEqual(response.data["code"], "provider_rate_limited")
+		self.assertIn("rate limited", response.data["error"].lower())
+		provider.assert_called_once()
+
 	@patch("market.views.get_crypto_candles")
 	def test_candle_contract_passes_validated_limit_and_uses_cache(self, provider):
 		provider.return_value = {

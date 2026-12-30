@@ -19,7 +19,7 @@ PROVIDER_ERROR_RESPONSES = {
     "unsupported_symbol_or_interval": ("Unsupported symbol or interval.", status.HTTP_400_BAD_REQUEST),
     "unsupported_interval": ("Unsupported interval.", status.HTTP_400_BAD_REQUEST),
     "provider_not_configured": ("Market data provider is not configured.", status.HTTP_503_SERVICE_UNAVAILABLE),
-    "provider_rate_limited": ("Market data provider is rate limited. Try again later.", status.HTTP_503_SERVICE_UNAVAILABLE),
+    "provider_rate_limited": ("Market data provider is rate limited. Try again later.", status.HTTP_429_TOO_MANY_REQUESTS),
     "provider_timeout": ("Market data provider timed out.", status.HTTP_504_GATEWAY_TIMEOUT),
     "provider_unavailable": ("Market data provider is unavailable.", status.HTTP_502_BAD_GATEWAY),
     "invalid_provider_response": ("Market data provider returned an invalid response.", status.HTTP_502_BAD_GATEWAY),
