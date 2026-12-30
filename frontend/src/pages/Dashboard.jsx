@@ -15,6 +15,11 @@ const PANELS = [
   { id: "notes", label: "Notes", icon: FaStickyNote },
 ];
 
+function requestErrorMessage(error, fallback) {
+  const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 export default function Dashboard() {
   const [market, setMarket] = useState("crypto");
   const [symbol, setSymbol] = useState("BTCUSDT");
@@ -29,10 +34,6 @@ export default function Dashboard() {
   const [activePanel, setActivePanel] = useState("chart");
   const [searchOpen, setSearchOpen] = useState(false);
 
-  function requestErrorMessage(error, fallback) {
-    const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message;
-    return typeof message === "string" && message.trim() ? message : fallback;
-  }
   const searchButtonRef = useRef(null);
 
   useEffect(() => {
@@ -242,6 +243,7 @@ export default function Dashboard() {
               onRetryLatestPrice={() => setPriceRetry((retry) => retry + 1)}
               activeIndicators={activeIndicators}
               onActiveIndicatorsChange={setActiveIndicators}
+              key={`${market}-${symbol}-${interval}`}
             />
           </div>
         </main>
