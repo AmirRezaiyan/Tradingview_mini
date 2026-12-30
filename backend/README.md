@@ -34,6 +34,13 @@ The Redis Python client is included in the backend requirements. Keep Redis priv
 
 Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, `NOTES_THROTTLE_RATE`, and `SYMBOL_SEARCH_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
 
+## Health endpoints
+
+- `GET /api/health/live/` returns HTTP 200 when Django is responding. It intentionally does not depend on database or cache availability, so a failed dependency does not cause a live process to be restarted in a loop.
+- `GET /api/health/ready/` checks a database query and a short cache write/read/delete round-trip. It returns HTTP 200 when both dependencies are available and HTTP 503 otherwise. Failure responses identify only the failed dependency and do not expose connection details.
+
+Readiness does not validate external market-data providers, provider credentials, frontend reachability, or schema migration state. Monitor those separately as part of deployment operations.
+
 ## Market API
 
 Existing routes and response envelopes are preserved:

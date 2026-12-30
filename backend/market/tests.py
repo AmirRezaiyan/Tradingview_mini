@@ -20,6 +20,57 @@ from .services.http import ProviderError, create_session, get_json
 from backend.settings import env_bool, env_list
 
 
+class HealthEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_liveness_does_not_depend_on_database_or_cache(self):
+        with (
+            patch("market.health.connection.cursor", side_effect=RuntimeError("database secret")),
+            patch("market.health.cache.add", side_effect=RuntimeError("cache secret")),
+        ):
+            response = self.client.get("/api/health/live/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data if hasattr(response, "data") else response.json(), {"status": "ok"})
+
+    def test_readiness_checks_database_and_cache(self):
+        response = self.client.get("/api/health/ready/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"status": "ok", "checks": {"database": "ok", "cache": "ok"}},
+        )
+
+    def test_readiness_returns_service_unavailable_when_database_fails(self):
+        with patch("market.health.connection.cursor", side_effect=RuntimeError("private database detail")):
+            response = self.client.get("/api/health/ready/")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "error")
+        self.assertEqual(response.json()["checks"]["database"], "error")
+        self.assertEqual(response.json()["checks"]["cache"], "ok")
+        self.assertNotIn("private database detail", response.content.decode())
+
+    def test_readiness_returns_service_unavailable_when_cache_fails(self):
+        with patch("market.health.cache.add", side_effect=RuntimeError("private redis detail")):
+            response = self.client.get("/api/health/ready/")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "error")
+        self.assertEqual(response.json()["checks"]["database"], "ok")
+        self.assertEqual(response.json()["checks"]["cache"], "error")
+        self.assertNotIn("private redis detail", response.content.decode())
+
+    def test_health_endpoints_reject_non_get_requests(self):
+        live_response = self.client.post("/api/health/live/")
+        ready_response = self.client.post("/api/health/ready/")
+
+        self.assertEqual(live_response.status_code, 405)
+        self.assertEqual(ready_response.status_code, 405)
+
+
 class MarketEndpointTests(TestCase):
 	def setUp(self):
 		cache.clear()
