@@ -141,3 +141,12 @@ test("VWAP rejects an unknown session mode", () => {
   ];
   assert.deepEqual(calculateVWAP(candles, { session: "weekly-ish" }), []);
 });
+
+test("VWAP uses the default UTC-day session when options are null", () => {
+  const candles = [
+    { time: 86_399, high: 12, low: 8, close: 10, volume: 1 },
+    { time: 86_400, high: 102, low: 98, close: 100, volume: 1 },
+  ];
+
+  assert.equal(calculateVWAP(candles, null)[1].value, 100);
+});
