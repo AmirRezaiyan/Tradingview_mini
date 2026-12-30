@@ -8,6 +8,9 @@ import {
   calculateEMA,
   calculateRSI,
   calculateMACD,
+  calculateBollingerBands,
+  calculateVWAP,
+  calculateStochastic,
 } from "./indicators";
 import { sameDrawingCoordinates } from "./drawingUtils";
 
@@ -47,6 +50,30 @@ const indicatorsList = [
     type: "trend",
     defaultParams: { period: 20 },
     tags: ["moving average", "trend"],
+  },
+  {
+    id: "bollinger",
+    name: "Bollinger Bands",
+    description: "Volatility bands around a moving average",
+    type: "volatility",
+    defaultParams: { period: 20, stdDev: 2 },
+    tags: ["volatility", "bands", "standard deviation"],
+  },
+  {
+    id: "vwap",
+    name: "VWAP",
+    description: "Volume Weighted Average Price",
+    type: "volume",
+    defaultParams: {},
+    tags: ["volume", "weighted average", "session"],
+  },
+  {
+    id: "stochastic",
+    name: "Stochastic",
+    description: "Stochastic Oscillator",
+    type: "momentum",
+    defaultParams: { kPeriod: 14, dPeriod: 3 },
+    tags: ["momentum", "oscillator", "%k", "%d"],
   },
 ];
 
@@ -113,7 +140,7 @@ function IndicatorModal({ isOpen, onClose }) {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Indicators(RSI, MACD, EMA, ...)"
+              placeholder="Search RSI, MACD, EMA, Bollinger Bands, VWAP, Stochastic..."
               className="w-full rounded-xl border border-white/[0.08] bg-[#080e15] py-3 pl-10 pr-3 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-sky-400/40 focus:ring-2 focus:ring-sky-400/10"
             />
           </div>
@@ -769,6 +796,16 @@ export default function ChartContainer({
         const period = indicator.defaultParams?.period || 20;
         activeOverlayKeys.add(`${indicator.id}_${period}`);
       }
+      if (indicator.id === "bollinger") {
+        const period = indicator.defaultParams?.period || 20;
+        const stdDev = indicator.defaultParams?.stdDev ?? 2;
+        activeOverlayKeys.add(`bollinger_upper_${period}_${stdDev}`);
+        activeOverlayKeys.add(`bollinger_middle_${period}_${stdDev}`);
+        activeOverlayKeys.add(`bollinger_lower_${period}_${stdDev}`);
+      }
+      if (indicator.id === "vwap") {
+        activeOverlayKeys.add("vwap");
+      }
     });
 
     Object.keys(indicatorSeriesRef.current).forEach((key) => {
@@ -820,6 +857,53 @@ export default function ChartContainer({
               indicatorSeriesRef.current[`ema_${period}`] = series;
             }
             if (series) series.setData(data);
+            break;
+          }
+
+
+          case "bollinger": {
+            const period = indicator.defaultParams?.period || 20;
+            const stdDev = indicator.defaultParams?.stdDev ?? 2;
+            const bands = calculateBollingerBands(candlesData, period, stdDev);
+            const definitions = [
+              ["upper", bands.upper, "#64748b"],
+              ["middle", bands.middle, "#38bdf8"],
+              ["lower", bands.lower, "#64748b"],
+            ];
+
+            definitions.forEach(([band, values, color]) => {
+              const key = `bollinger_${band}_${period}_${stdDev}`;
+              let bandSeries = indicatorSeriesRef.current[key];
+              if (!bandSeries && values.length) {
+                bandSeries = chartRef.current.addLineSeries({
+                  color,
+                  lineWidth: band === "middle" ? 2 : 1,
+                  lineStyle: band === "middle" ? 0 : 2,
+                  title: `BB ${band} (${period}, ${stdDev})`,
+                  lastValueVisible: false,
+                  priceLineVisible: false,
+                });
+                indicatorSeriesRef.current[key] = bandSeries;
+              }
+              if (bandSeries) bandSeries.setData(values);
+            });
+            break;
+          }
+
+          case "vwap": {
+            const data = calculateVWAP(candlesData);
+            let vwapSeries = indicatorSeriesRef.current.vwap;
+            if (!vwapSeries && data.length) {
+              vwapSeries = chartRef.current.addLineSeries({
+                color: "#fbbf24",
+                lineWidth: 2,
+                title: "VWAP (UTC session)",
+                lastValueVisible: true,
+                priceLineVisible: false,
+              });
+              indicatorSeriesRef.current.vwap = vwapSeries;
+            }
+            if (vwapSeries) vwapSeries.setData(data);
             break;
           }
 
@@ -935,6 +1019,122 @@ export default function ChartContainer({
             break;
           }
 
+
+
+          case "stochastic": {
+            const kPeriod = indicator.defaultParams?.kPeriod || 14;
+            const dPeriod = indicator.defaultParams?.dPeriod || 3;
+            const { k: kData, d: dData } = calculateStochastic(candlesData, kPeriod, dPeriod);
+            const existingPanel = indicatorsPanelsRef.current.stochastic;
+
+            if (existingPanel) {
+              existingPanel.series.k.setData(kData);
+              existingPanel.series.d.setData(dData);
+              existingPanel.series.overbought.setData(kData.map((point) => ({ time: point.time, value: 80 })));
+              existingPanel.series.oversold.setData(kData.map((point) => ({ time: point.time, value: 20 })));
+              const lastK = kData.at(-1)?.value;
+              const lastD = dData.at(-1)?.value;
+              const legend = existingPanel.container.querySelector(".indicator-legend");
+              if (legend) {
+                legend.innerHTML = `Stochastic (${kPeriod}, ${dPeriod}) <span style="color:#38bdf8; margin-left:8px">K: ${lastK != null ? Number(lastK).toFixed(2) : "–"}</span><span style="color:#f59e0b; margin-left:8px">D: ${lastD != null ? Number(lastD).toFixed(2) : "–"}</span>`;
+              }
+              break;
+            }
+            if (!kData.length) break;
+
+            const panelsParent = indicatorDockRef.current;
+            if (!panelsParent) break;
+
+            const stochContainer = document.createElement("div");
+            stochContainer.id = "stochastic-chart-container";
+            Object.assign(stochContainer.style, {
+              width: "100%",
+              height: "160px",
+              border: "1px solid #262b33",
+              borderRadius: "8px",
+              backgroundColor: "#0b0f14",
+              position: "relative",
+              overflow: "hidden",
+              flex: "0 0 160px",
+            });
+            stochContainer.classList.add("indicator-panel");
+            panelsParent.appendChild(stochContainer);
+
+            const stochChart = createChart(stochContainer, {
+              width: stochContainer.clientWidth || 600,
+              height: stochContainer.clientHeight || 160,
+              layout: { background: { color: "#0b0f14" }, textColor: "#d1d5db" },
+              rightPriceScale: { borderColor: "#262b33", scaleMargins: { top: 0.1, bottom: 0.1 } },
+              timeScale: { borderColor: "#262b33", timeVisible: true, visible: false },
+              grid: { vertLines: { color: "#1e232a" }, horzLines: { color: "#1e232a" } },
+              crosshair: { mode: 0, vertLine: { width: 1, color: "#888", style: 2 }, horzLine: { color: "#888", style: 2 } },
+            });
+
+            const kSeries = stochChart.addLineSeries({
+              color: "#38bdf8",
+              lineWidth: 2,
+              title: `%K (${kPeriod})`,
+              lastValueVisible: false,
+              priceLineVisible: false,
+            });
+            const dSeries = stochChart.addLineSeries({
+              color: "#f59e0b",
+              lineWidth: 2,
+              title: `%D (${dPeriod})`,
+              lastValueVisible: false,
+              priceLineVisible: false,
+            });
+            const overboughtLine = stochChart.addLineSeries({
+              color: "rgba(255,82,82,0.45)",
+              lineWidth: 1,
+              lineStyle: 2,
+              lastValueVisible: false,
+              priceLineVisible: false,
+            });
+            const oversoldLine = stochChart.addLineSeries({
+              color: "rgba(76,175,80,0.25)",
+              lineWidth: 1,
+              lineStyle: 2,
+              lastValueVisible: false,
+              priceLineVisible: false,
+            });
+
+            kSeries.setData(kData);
+            dSeries.setData(dData);
+            overboughtLine.setData(kData.map((point) => ({ time: point.time, value: 80 })));
+            oversoldLine.setData(kData.map((point) => ({ time: point.time, value: 20 })));
+
+            const legend = document.createElement("div");
+            legend.className = "indicator-legend";
+            Object.assign(legend.style, {
+              position: "absolute",
+              top: "6px",
+              left: "50%",
+              transform: "translateX(-50%)",
+              padding: "4px 8px",
+              fontSize: "11px",
+              color: "#d1d5db",
+              background: "rgba(3,7,11,0.5)",
+              border: "1px solid rgba(255,255,255,0.03)",
+              borderRadius: "6px",
+              pointerEvents: "none",
+              zIndex: 99,
+              whiteSpace: "nowrap",
+            });
+            legend.innerHTML = `Stochastic (${kPeriod}, ${dPeriod}) <span style="color:#38bdf8; margin-left:8px">K: ${Number(kData.at(-1).value).toFixed(2)}</span><span style="color:#f59e0b; margin-left:8px">D: ${dData.length ? Number(dData.at(-1).value).toFixed(2) : "–"}</span>`;
+            stochContainer.appendChild(legend);
+
+            const panel = {
+              chart: stochChart,
+              container: stochContainer,
+              series: { k: kSeries, d: dSeries, overbought: overboughtLine, oversold: oversoldLine },
+            };
+            indicatorsPanelsRef.current.stochastic = panel;
+            panel.resizeObserver = registerResizeObserverForPanel(stochContainer, stochChart);
+            resizeIndicatorPanel(stochContainer, stochChart);
+            syncIndicatorInitial(chartRef.current, stochChart, stochContainer);
+            break;
+          }
 
           case "macd": {
             const { fast = 12, slow = 26, signal = 9 } = indicator.defaultParams || {};
@@ -1159,7 +1359,7 @@ export default function ChartContainer({
 
   useEffect(() => {
     const activePaneIds = new Set(activeIndicators
-      .filter((indicator) => indicator.id === "rsi" || indicator.id === "macd")
+      .filter((indicator) => indicator.id === "rsi" || indicator.id === "macd" || indicator.id === "stochastic")
       .map((indicator) => indicator.id));
 
     Object.entries(indicatorsPanelsRef.current).forEach(([indicatorId, panel]) => {
