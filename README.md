@@ -6,7 +6,7 @@ A lightweight, full-stack charting workspace built with **React**, **Django REST
 
 - Crypto market data from Binance.
 - Forex candles and quotes through Twelve Data (requires an API key).
-- Candlestick charts with 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, and 1M intervals.
+- Candlestick charts with 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, and 1M intervals. Crypto candles receive live Binance Kline updates; forex candles are updated from the configured Twelve Data quote feed.
 - RSI, MACD, SMA, and EMA indicators.
 - Trend lines, horizontal lines, rectangles, Fibonacci retracements, and freehand drawings.
 - Browser-local favorites and drawing persistence.

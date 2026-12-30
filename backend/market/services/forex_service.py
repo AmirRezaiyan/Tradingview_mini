@@ -65,10 +65,10 @@ def get_forex_candles(symbol, interval, limit=200):
     if not isinstance(values, list):
         raise ProviderError("invalid_provider_response", status_code=502)
 
+    metadata = payload.get("meta")
+    timezone_name = metadata.get("exchange_timezone") if isinstance(metadata, dict) else None
     exchange_timezone = None
     if is_calendar_interval and values:
-        metadata = payload.get("meta")
-        timezone_name = metadata.get("exchange_timezone") if isinstance(metadata, dict) else None
         if not isinstance(timezone_name, str) or not timezone_name:
             raise ProviderError("invalid_provider_response", status_code=502)
         try:
@@ -96,7 +96,12 @@ def get_forex_candles(symbol, interval, limit=200):
             "close": item.get("close"),
         })
     candles = normalize_candles(rows, limit)
-    return {"symbol": symbol.upper(), "interval": interval, "candles": candles}
+    return {
+        "symbol": symbol.upper(),
+        "interval": interval,
+        "exchange_timezone": timezone_name if isinstance(timezone_name, str) else "UTC",
+        "candles": candles,
+    }
 
 
 def get_forex_latest_price(symbol):
