@@ -9,7 +9,7 @@ import requests
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 
 from .services.cache import cached_market_call
@@ -583,6 +583,27 @@ class ProviderHTTPTests(TestCase):
 
 
 class BackendConfigurationTests(TestCase):
+	@override_settings(REST_FRAMEWORK={"NUM_PROXIES": 2})
+	def test_rate_limit_identity_uses_client_ip_before_two_trusted_proxies(self):
+		request = APIRequestFactory().get(
+			"/api/market/crypto/",
+			HTTP_X_FORWARDED_FOR="198.51.100.42, 172.20.0.5",
+		)
+		request.META["REMOTE_ADDR"] = "172.20.0.6"
+
+		self.assertEqual(AnonRateThrottle().get_ident(request), "198.51.100.42")
+
+	@override_settings(REST_FRAMEWORK={"NUM_PROXIES": 1})
+	def test_rate_limit_identity_uses_last_forwarded_address_for_one_proxy(self):
+		request = APIRequestFactory().get(
+			"/api/market/crypto/",
+			HTTP_X_FORWARDED_FOR="198.51.100.42",
+		)
+		request.META["REMOTE_ADDR"] = "172.20.0.6"
+
+		self.assertEqual(AnonRateThrottle().get_ident(request), "198.51.100.42")
+
+
 	@patch.dict(os.environ, {"TEST_BOOL": "on", "TEST_LIST": " one, ,two "})
 	def test_environment_parsers_normalize_values(self):
 		self.assertTrue(env_bool("TEST_BOOL", False))

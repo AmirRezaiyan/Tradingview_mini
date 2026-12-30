@@ -151,6 +151,17 @@ SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", not DEBUG)
 if env_bool("TRUST_X_FORWARDED_PROTO", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Reverse-proxy-aware client identity for DRF throttling.
+# Set DRF_NUM_PROXIES only when every proxy in the chain is trusted and overwrites
+# the forwarded-for header. Leaving it unset uses REMOTE_ADDR.
+DRF_NUM_PROXIES_RAW = os.getenv("DRF_NUM_PROXIES", "").strip()
+try:
+    DRF_NUM_PROXIES = int(DRF_NUM_PROXIES_RAW) if DRF_NUM_PROXIES_RAW else None
+except ValueError as error:
+    raise ImproperlyConfigured("DRF_NUM_PROXIES must be a non-negative integer.") from error
+if DRF_NUM_PROXIES is not None and DRF_NUM_PROXIES < 0:
+    raise ImproperlyConfigured("DRF_NUM_PROXIES must be a non-negative integer.")
+
 # REST Framework basics
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
@@ -163,6 +174,7 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.ScopedRateThrottle",
     ],
+    "NUM_PROXIES": DRF_NUM_PROXIES,
     "DEFAULT_THROTTLE_RATES": {
         "anon": os.getenv("ANON_THROTTLE_RATE", "600/hour"),
         "market_data": os.getenv("MARKET_THROTTLE_RATE", "120/minute"),

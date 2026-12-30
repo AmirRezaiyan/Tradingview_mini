@@ -24,6 +24,8 @@ services:
       CACHE_LOCATION: redis://redis:6379/1
       SECURE_SSL_REDIRECT: "True"
       TRUST_X_FORWARDED_PROTO: "True"
+      # External TLS ingress + this Nginx container are the two trusted proxy hops.
+      DRF_NUM_PROXIES: "2"
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
       GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-30}
     volumes:

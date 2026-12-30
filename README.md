@@ -91,7 +91,7 @@ The repository includes a single-host Docker Compose stack with a Gunicorn-serve
 
 1. Install Docker Engine and the Docker Compose plugin.
 2. Set `SECRET_KEY` to a unique random value of at least 50 characters and `ALLOWED_HOSTS` to the public hostname. Optionally set `TWELVEDATA_KEY`.
-3. Put a trusted TLS reverse proxy in front of the frontend service. It must forward the original scheme in `X-Forwarded-Proto` and overwrite any client-supplied value.
+3. Put a trusted TLS reverse proxy in front of the frontend service. It must forward the original scheme in `X-Forwarded-Proto` and overwrite any client-supplied value. The ingress must also overwrite `X-Forwarded-For` with the real client IP; the Compose stack trusts exactly two proxy hops for DRF request throttling.
 4. Run `docker compose up --build -d`. The frontend listens on `APP_PORT` (default `8080`); the backend and Redis remain internal to the Compose network.
 5. Check `/api/health/live/` and `/api/health/ready/` through the public host.
 
