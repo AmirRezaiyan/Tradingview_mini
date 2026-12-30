@@ -3,7 +3,7 @@ import { createChart } from "lightweight-charts";
 import api from "../api/api";
 import { requestErrorMessage } from "../api/requestErrorMessage";
 import ChartToolbar from "./ChartToolbar";
-// import IndicatorModal from "./IndicatorModal";
+import IndicatorModal from "./IndicatorModal";
 import {
   calculateSMA,
   calculateEMA,
@@ -20,160 +20,8 @@ import {
 } from "./indicatorParams";
 
 // اگر IndicatorModal فایل جداگانه ندارید، از این استفاده کنید:
-import { FaChartLine, FaTimes, FaSearch } from "react-icons/fa";
+import { FaChartLine } from "react-icons/fa";
 import "./ChartContainer.css";
-
-const indicatorsList = [
-  {
-    id: "rsi",
-    name: "RSI",
-    description: "Relative Strength Index",
-    type: "momentum",
-    defaultParams: { period: 14 },
-    tags: ["momentum", "oscillator"],
-  },
-  {
-    id: "macd",
-    name: "MACD",
-    description: "Moving Average Convergence Divergence",
-    type: "trend",
-    defaultParams: { fast: 12, slow: 26, signal: 9 },
-    tags: ["trend", "histogram"],
-  },
-  {
-    id: "ema",
-    name: "EMA",
-    description: "Exponential Moving Average",
-    type: "trend",
-    defaultParams: { period: 20 },
-    tags: ["moving average", "trend"],
-  },
-  {
-    id: "sma",
-    name: "SMA",
-    description: "Simple Moving Average",
-    type: "trend",
-    defaultParams: { period: 20 },
-    tags: ["moving average", "trend"],
-  },
-  {
-    id: "bollinger",
-    name: "Bollinger Bands",
-    description: "Volatility bands around a moving average",
-    type: "volatility",
-    defaultParams: { period: 20, stdDev: 2 },
-    tags: ["volatility", "bands", "standard deviation"],
-  },
-  {
-    id: "vwap",
-    name: "VWAP",
-    description: "Volume Weighted Average Price",
-    type: "volume",
-    defaultParams: {},
-    tags: ["volume", "weighted average", "session"],
-  },
-  {
-    id: "stochastic",
-    name: "Stochastic",
-    description: "Stochastic Oscillator",
-    type: "momentum",
-    defaultParams: { kPeriod: 14, dPeriod: 3 },
-    tags: ["momentum", "oscillator", "%k", "%d"],
-  },
-];
-
-// کامپوننت IndicatorModal به صورت inline
-function IndicatorModal({ isOpen, onClose }) {
-  const [search, setSearch] = useState("");
-  const [filtered, setFiltered] = useState(indicatorsList);
-
-  useEffect(() => {
-    const q = (search || "").trim().toLowerCase();
-    if (!q) {
-      setFiltered(indicatorsList);
-      return;
-    }
-    setFiltered(
-      indicatorsList.filter(
-        (i) =>
-          i.name.toLowerCase().includes(q) ||
-          (i.description && i.description.toLowerCase().includes(q)) ||
-          (i.tags && i.tags.join(" ").toLowerCase().includes(q)) ||
-          (i.id && i.id.toLowerCase().includes(q))
-      )
-    );
-  }, [search]);
-  useEffect(() => {
-    if (!isOpen) setSearch("");
-  }, [isOpen]);
-
-  const choose = (ind) => {
-    console.log("✅ Indicator selected from modal:", ind);
-    const detail = { indicator: ind };
-    window.dispatchEvent(new CustomEvent('tvmini:add:indicator', { detail }));
-    if (typeof onClose === "function") onClose();
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-70 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && typeof onClose === "function") {
-          onClose();
-        }
-      }}
-    >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c1520] shadow-2xl shadow-black/60">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.07] bg-[#0d1722] p-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-            <FaChartLine className="text-blue-400" /> Indicators
-          </h2>
-          <button
-            onClick={() => { if (typeof onClose === "function") onClose(); }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-400/10 hover:text-rose-200"
-            title="بستن"
-          >
-            <FaTimes />
-          </button>
-        </div>
-
-        <div className="p-4">
-          <div className="relative mb-4">
-            <FaSearch className="absolute left-3 top-3.5 text-gray-400 w-4 h-4" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search RSI, MACD, EMA, Bollinger Bands, VWAP, Stochastic..."
-              className="w-full rounded-xl border border-white/[0.08] bg-[#080e15] py-3 pl-10 pr-3 text-sm text-slate-200 outline-none placeholder:text-slate-600 focus:border-sky-400/40 focus:ring-2 focus:ring-sky-400/10"
-            />
-          </div>
-        </div>
-
-        <div className="max-h-[min(60vh,520px)] overflow-y-auto border-t border-white/[0.07]">
-          {filtered.length > 0 ? (
-            filtered.map((ind) => (
-              <button
-                key={ind.id || ind.name}
-                onClick={() => choose(ind)}
-                className="flex w-full flex-col justify-start border-b border-white/[0.055] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-white/[0.04]"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <div className="text-sm font-medium text-gray-100">{ind.name}</div>
-                  <div className="text-xs text-blue-400 bg-blue-900/30 px-2 py-0.5 rounded-full">{ind.type}</div>
-                </div>
-                <div className="text-xs text-gray-400 mt-1">{ind.description}</div>
-              </button>
-            ))
-          ) : (
-            <div className="p-4 text-center text-gray-500">اندیکاتور منطبق پیدا نشد.</div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // -----------------------------------------------------------------------------
 // Configuration constants
@@ -344,6 +192,12 @@ export default function ChartContainer({
   const [currentDrawing, setCurrentDrawing] = useState(null);
   const [showIndicatorModal, setShowIndicatorModal] = useState(false);
   const setActiveIndicators = onActiveIndicatorsChange;
+  const addIndicator = (indicator) => {
+    if (!indicator) return;
+    setActiveIndicators((previous) => previous.some((item) => item.id === indicator.id)
+      ? previous
+      : [...previous, indicator]);
+  };
   const [candlesData, setCandlesData] = useState([]);
   const isDrawingRef = useRef(false);
   const drawingMovedRef = useRef(false);
@@ -723,7 +577,6 @@ export default function ChartContainer({
   useEffect(() => {
     const handleToolSelect = (e) => {
       const tool = e.detail?.tool ?? null;
-      console.log("🔧 Tool selected:", tool);
       if (tool === "eraser") {
         setShowManageDrawings(true);
         setActiveTool(null);
@@ -755,32 +608,6 @@ export default function ChartContainer({
       window.removeEventListener("tvmini:tool:selected", handleToolSelect);
       window.removeEventListener("tvmini:toolSelected", handleToolSelect);
       window.removeEventListener("tvmini:tool", handleToolSelect);
-    };
-  }, []);
-
-  // -----------------------------------------------------------------------
-  // Indicator add handling
-  // -----------------------------------------------------------------------
-  useEffect(() => {
-    const handleAddIndicator = (e) => {
-      const indicator = e.detail?.indicator;
-      if (!indicator) return;
-      console.log("📊 Indicator selected:", indicator);
-      setActiveIndicators((prev) => prev.some((item) => item.id === indicator.id)
-        ? prev
-        : [...prev, indicator]);
-    };
-
-    window.addEventListener("tvmini:add:indicator", handleAddIndicator);
-    window.addEventListener("tvmini:indicator:add", handleAddIndicator);
-    window.addEventListener("tvmini:indicator:selected", handleAddIndicator);
-    window.addEventListener("tvmini:indicator", handleAddIndicator);
-
-    return () => {
-      window.removeEventListener("tvmini:add:indicator", handleAddIndicator);
-      window.removeEventListener("tvmini:indicator:add", handleAddIndicator);
-      window.removeEventListener("tvmini:indicator:selected", handleAddIndicator);
-      window.removeEventListener("tvmini:indicator", handleAddIndicator);
     };
   }, []);
 
@@ -1015,7 +842,6 @@ export default function ChartContainer({
             resizeIndicatorPanel(rsiContainer, rsiChart);
             syncIndicatorInitial(chartRef.current, rsiChart, rsiContainer);
 
-            console.log(`✅ RSI(${period}) chart created below main chart`);
             break;
           }
 
@@ -1312,7 +1138,6 @@ export default function ChartContainer({
             resizeIndicatorPanel(macdContainer, macdChart);
             syncIndicatorInitial(chartRef.current, macdChart, macdContainer);
 
-            console.log(`✅ MACD(${fast},${slow},${signal}) chart created below main chart`);
             break;
           }
 
@@ -1924,7 +1749,6 @@ export default function ChartContainer({
         e.preventDefault();
         if (isDrawingRef.current) return;
 
-        console.log("🎯 Shape clicked:", drawing.id, drawing.type);
 
         setSelectedId(drawing.id);
 
@@ -2382,24 +2206,7 @@ export default function ChartContainer({
     setSelectedId(null);
   };
 
-  // تابع حذف اندیکاتور
-  // const removeIndicator = (indicatorId) => {
-  //   console.log("🗑️ Removing indicator:", indicatorId);
 
-  //   // حذف از لیست فعال
-  //   setActiveIndicators((prev) => prev.filter(ind => ind.id !== indicatorId));
-
-  //   // حذف سریال و چارت‌های مربوطه
-  //   Object.keys(indicatorSeriesRef.current).forEach((key) => {
-  //     if (key.startsWith(indicatorId)) {
-  //       const item = indicatorSeriesRef.current[key];
-  //       if (item && typeof item.remove === 'function') {
-  //         item.remove();
-  //       }
-  //       delete indicatorSeriesRef.current[key];
-  //     }
-  //   });
-  // };
 
   useEffect(() => {
     persistDrawings(drawings);
@@ -2446,7 +2253,11 @@ export default function ChartContainer({
     <section
       className={`tv-chart-shell relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0b121b] shadow-[0_18px_60px_rgba(0,0,0,0.18)] transition-opacity duration-300 ${fade ? "opacity-70" : "opacity-100"}`}
     >
-      <IndicatorModal isOpen={showIndicatorModal} onClose={() => setShowIndicatorModal(false)} />
+      <IndicatorModal
+        isOpen={showIndicatorModal}
+        onClose={() => setShowIndicatorModal(false)}
+        onSelect={addIndicator}
+      />
 
       <header className="tv-chart-header shrink-0 border-b border-white/[0.06] bg-[#0d1722] px-3 py-3 sm:px-4">
         <div className="flex min-w-0 flex-col gap-3">
