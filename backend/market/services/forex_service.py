@@ -138,7 +138,7 @@ def get_forex_symbols(query, limit=30):
             f"{TWELVE_BASE}/symbol_search",
             params={
                 "symbol": provider_query,
-                "outputsize": min(120, max(10, int(limit) * 3)),
+                "outputsize": 120,
                 "apikey": _api_key(),
             },
         )

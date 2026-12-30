@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FaChartLine, FaSearch, FaTimes, FaArrowLeft } from "react-icons/fa";
 import { INDICATOR_PARAMETER_FIELDS, updateIndicatorParameters } from "./indicatorParams";
+import { filterIndicatorsForMarket } from "./indicatorAvailability";
 
 const INDICATORS = [
   {
@@ -61,11 +62,11 @@ const INDICATORS = [
   },
 ];
 
-export default function IndicatorModal({ isOpen, onClose, onSelect }) {
+export default function IndicatorModal({ isOpen, onClose, onSelect, marketType = "crypto" }) {
   const [search, setSearch] = useState("");
   const [selectedIndicator, setSelectedIndicator] = useState(null);
   const normalizedSearch = search.trim().toLowerCase();
-  const filtered = INDICATORS.filter((indicator) => (
+  const filtered = filterIndicatorsForMarket(INDICATORS, marketType).filter((indicator) => (
     !normalizedSearch
     || indicator.name.toLowerCase().includes(normalizedSearch)
     || indicator.description.toLowerCase().includes(normalizedSearch)

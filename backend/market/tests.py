@@ -536,6 +536,31 @@ class ProviderServiceTests(TestCase):
 		get_json_mock.assert_called_once()
 		self.assertEqual(get_json_mock.call_args.kwargs["params"]["symbol"], "EURUSD")
 
+	@override_settings(TWELVEDATA_KEY="test-key")
+	@patch("market.services.forex_service.get_json")
+	def test_forex_symbol_search_cache_keeps_full_provider_page_for_larger_limits(self, get_json_mock):
+		cache.clear()
+		get_json_mock.return_value = {
+			"data": [
+				{"symbol": "EUR/USD", "instrument_name": "Euro / US Dollar", "exchange": "Forex"},
+				{"symbol": "USD/JPY", "instrument_name": "US Dollar / Japanese Yen", "exchange": "Forex"},
+				{"symbol": "GBP/USD", "instrument_name": "British Pound / US Dollar", "exchange": "Forex"},
+				{"symbol": "AUD/USD", "instrument_name": "Australian Dollar / US Dollar", "exchange": "Forex"},
+				{"symbol": "USD/CAD", "instrument_name": "US Dollar / Canadian Dollar", "exchange": "Forex"},
+			]
+		}
+
+		first_page = get_forex_symbols("USD", limit=1)
+		larger_page = get_forex_symbols("USD", limit=5)
+
+		self.assertEqual(len(first_page), 1)
+		self.assertEqual(len(larger_page), 5)
+		self.assertEqual(
+			get_json_mock.call_args.kwargs["params"]["outputsize"],
+			120,
+		)
+		get_json_mock.assert_called_once()
+
 
 class ProviderHTTPTests(TestCase):
 	def test_retries_are_bounded_and_get_only(self):
