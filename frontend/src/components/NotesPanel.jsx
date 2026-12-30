@@ -1,10 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../api/api";
-
-function requestErrorMessage(error, fallback) {
-  const message = error?.response?.data?.error || error?.response?.data?.detail || error?.message;
-  return typeof message === "string" && message.trim() ? message : fallback;
-}
+import { requestErrorMessage } from "../api/requestErrorMessage";
 
 const NOTES_PAGE_SIZE = 50;
 
