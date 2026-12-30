@@ -89,4 +89,4 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-Deployment check must be run with the actual production environment variables. The repository includes a single-host Docker Compose deployment using Gunicorn, SQLite on a persistent named volume, Redis for shared cache/throttling, and an Nginx frontend reverse proxy. TLS termination is intentionally delegated to a trusted external reverse proxy; see the root README deployment section. The Compose stack is a single application deployment, not a horizontally scaled or high-write SQLite architecture.
+Deployment check must be run with the actual production environment variables. The repository includes a single-host Docker Compose deployment using Gunicorn, SQLite on a persistent named volume, Redis for shared cache/throttling, WhiteNoise for Django static files, and an Nginx frontend reverse proxy. TLS termination is intentionally delegated to a trusted external reverse proxy; see the root README deployment section. The Compose stack is a single application deployment, not a horizontally scaled or high-write SQLite architecture.
