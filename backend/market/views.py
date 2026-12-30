@@ -25,6 +25,7 @@ PROVIDER_ERROR_RESPONSES = {
     "invalid_provider_response": ("Market data provider returned an invalid response.", status.HTTP_502_BAD_GATEWAY),
     "invalid_provider_data": ("Market data provider returned invalid data.", status.HTTP_502_BAD_GATEWAY),
     "provider_rejected_request": ("Market data provider rejected the request.", status.HTTP_502_BAD_GATEWAY),
+    "provider_request_in_progress": ("A request for this market data is already in progress. Try again shortly.", status.HTTP_503_SERVICE_UNAVAILABLE),
 }
 
 
