@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { FaChartLine, FaSearch, FaTimes } from "react-icons/fa";
+import { FaChartLine, FaSearch, FaTimes, FaArrowLeft } from "react-icons/fa";
+import { INDICATOR_PARAMETER_FIELDS, updateIndicatorParameters } from "./indicatorParams";
 
 const INDICATORS = [
   {
@@ -62,6 +63,7 @@ const INDICATORS = [
 
 export default function IndicatorModal({ isOpen, onClose, onSelect }) {
   const [search, setSearch] = useState("");
+  const [selectedIndicator, setSelectedIndicator] = useState(null);
   const normalizedSearch = search.trim().toLowerCase();
   const filtered = INDICATORS.filter((indicator) => (
     !normalizedSearch
@@ -72,11 +74,28 @@ export default function IndicatorModal({ isOpen, onClose, onSelect }) {
   ));
 
   useEffect(() => {
-    if (!isOpen) setSearch("");
+    if (!isOpen) {
+      setSearch("");
+      setSelectedIndicator(null);
+    }
   }, [isOpen]);
 
   const choose = (indicator) => {
-    onSelect?.(indicator);
+    setSelectedIndicator({
+      ...indicator,
+      defaultParams: { ...(indicator.defaultParams || {}) },
+    });
+  };
+
+  const updateParameter = (key, value) => {
+    setSelectedIndicator((current) => (
+      current ? updateIndicatorParameters(current, key, value) : current
+    ));
+  };
+
+  const addSelected = () => {
+    if (!selectedIndicator) return;
+    onSelect?.(selectedIndicator);
     onClose?.();
   };
 
@@ -110,6 +129,55 @@ export default function IndicatorModal({ isOpen, onClose, onSelect }) {
           </button>
         </div>
 
+        {selectedIndicator ? (
+          <div className="p-4">
+            <button
+              type="button"
+              onClick={() => setSelectedIndicator(null)}
+              className="mb-3 inline-flex items-center gap-2 rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"
+            >
+              <FaArrowLeft aria-hidden="true" /> Back to indicators
+            </button>
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold text-slate-100">{selectedIndicator.name}</h3>
+              <p className="mt-1 text-xs text-slate-400">{selectedIndicator.description}</p>
+            </div>
+            {(INDICATOR_PARAMETER_FIELDS[selectedIndicator.id] || []).length > 0 ? (
+              <div className="grid grid-cols-2 gap-3">
+                {INDICATOR_PARAMETER_FIELDS[selectedIndicator.id].map((field) => (
+                  <label key={field.key} className="flex min-w-0 flex-col gap-1 text-xs text-slate-400">
+                    <span>{field.label}</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={field.min}
+                      max={field.max}
+                      step={field.step}
+                      value={selectedIndicator.defaultParams?.[field.key] ?? field.defaultValue}
+                      onChange={(event) => updateParameter(field.key, event.target.value)}
+                      className="w-full min-w-0 rounded-lg border border-white/[0.08] bg-[#080e15] px-3 py-2 font-mono text-sm text-slate-100 outline-none focus:border-sky-400/40 focus:ring-1 focus:ring-sky-400/20"
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-white/[0.06] bg-white/[0.025] p-3 text-xs text-slate-400">
+                This indicator uses its standard session settings.
+              </p>
+            )}
+            {selectedIndicator.id === "macd" && (
+              <p className="mt-2 text-[11px] text-slate-500">The fast period is automatically kept below the slow period.</p>
+            )}
+            <button
+              type="button"
+              onClick={addSelected}
+              className="mt-4 w-full rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500"
+            >
+              Add {selectedIndicator.name}
+            </button>
+          </div>
+        ) : (
+        <>
         <div className="p-4">
           <label htmlFor="indicator-search" className="sr-only">Search indicators</label>
           <div className="relative">
@@ -146,6 +214,8 @@ export default function IndicatorModal({ isOpen, onClose, onSelect }) {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );
