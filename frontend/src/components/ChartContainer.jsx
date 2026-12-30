@@ -13,6 +13,10 @@ import {
   calculateStochastic,
 } from "./indicators";
 import { sameDrawingCoordinates } from "./drawingUtils";
+import {
+  INDICATOR_PARAMETER_FIELDS,
+  updateIndicatorParameters,
+} from "./indicatorParams";
 
 // اگر IndicatorModal فایل جداگانه ندارید، از این استفاده کنید:
 import { FaChartLine, FaTimes, FaSearch } from "react-icons/fa";
@@ -1331,6 +1335,14 @@ export default function ChartContainer({
   // زمان‌بندی و سینک کردن پنل‌ها
   // -----------------------------
   // تابع حذف اندیکاتور
+  const changeIndicatorParameter = (indicatorId, parameter, value) => {
+    setActiveIndicators((previous) => previous.map((indicator) => (
+      indicator.id === indicatorId
+        ? updateIndicatorParameters(indicator, parameter, value)
+        : indicator
+    )));
+  };
+
   const removeIndicator = (indicatorId) => {
     console.log("🗑️ Removing indicator:", indicatorId);
 
@@ -2540,16 +2552,40 @@ export default function ChartContainer({
                       <button type="button" onClick={() => { setShowManageIndicators(false); setMenuPosition(null); }} className="rounded-md px-2 py-1 text-[10px] text-slate-500 hover:bg-white/[0.06] hover:text-white">Close</button>
                     </div>
                     {activeIndicators.length === 0 && <div className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-[11px] text-slate-500">No indicators added yet</div>}
-                    <div className="flex flex-col gap-1.5">
-                      {activeIndicators.map((indicator) => (
-                        <div key={indicator.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-white/[0.05] bg-white/[0.025] p-2.5">
-                          <div className="min-w-0">
-                            <div className="truncate text-[11px] font-semibold text-slate-200">{indicator.name} {indicator.defaultParams ? `(${Object.values(indicator.defaultParams).join(", ")})` : ""}</div>
-                            <div className="mt-0.5 truncate text-[10px] text-slate-500">{indicator.description || indicator.id}</div>
+                    <div className="flex flex-col gap-2">
+                      {activeIndicators.map((indicator) => {
+                        const fields = INDICATOR_PARAMETER_FIELDS[indicator.id] || [];
+                        return (
+                          <div key={indicator.id} className="rounded-lg border border-white/[0.05] bg-white/[0.025] p-2.5">
+                            <div className="flex min-w-0 items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="truncate text-[11px] font-semibold text-slate-200">{indicator.name}</div>
+                                <div className="mt-0.5 truncate text-[10px] text-slate-500">{indicator.description || indicator.id}</div>
+                              </div>
+                              <button type="button" onClick={() => { try { removeIndicator(indicator.id); } catch (error) { console.warn(error); } }} className="shrink-0 rounded-md px-2 py-1.5 text-[10px] font-medium text-rose-300 hover:bg-rose-400/10">Remove</button>
+                            </div>
+                            {fields.length > 0 && (
+                              <div className="mt-2 grid grid-cols-2 gap-2">
+                                {fields.map((field) => (
+                                  <label key={field.key} className="flex min-w-0 flex-col gap-1 text-[10px] text-slate-400">
+                                    <span>{field.label}</span>
+                                    <input
+                                      type="number"
+                                      inputMode="decimal"
+                                      min={field.min}
+                                      max={field.max}
+                                      step={field.step}
+                                      value={indicator.defaultParams?.[field.key] ?? field.defaultValue}
+                                      onChange={(event) => changeIndicatorParameter(indicator.id, field.key, event.target.value)}
+                                      className="w-full min-w-0 rounded-md border border-white/[0.08] bg-[#080e15] px-2 py-1.5 font-mono text-[11px] text-slate-100 outline-none focus:border-sky-400/40 focus:ring-1 focus:ring-sky-400/20"
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                          <button type="button" onClick={() => { try { removeIndicator(indicator.id); } catch (error) { console.warn(error); } }} className="shrink-0 rounded-md px-2 py-1.5 text-[10px] font-medium text-rose-300 hover:bg-rose-400/10">Remove</button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
