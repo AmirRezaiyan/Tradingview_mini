@@ -8,11 +8,11 @@ const NOTES_BASE = `${API_ORIGIN}/api/notes/`;
 const noteOwnerHeaders = () => ({ "X-Note-Owner-Token": getNoteOwnerToken() });
 
 const api = {
-  getCryptoKlines: (symbol, interval, limit = 200) =>
-    axios.get(`${BASE_URL}/crypto/`, { params: { symbol, interval, limit } }),
+  getCryptoKlines: (symbol, interval, limit = 200, signal) =>
+    axios.get(`${BASE_URL}/crypto/`, { params: { symbol, interval, limit }, signal }),
 
-  getForexKlines: (symbol, interval, limit = 200) =>
-    axios.get(`${BASE_URL}/forex/`, { params: { symbol, interval, limit } }),
+  getForexKlines: (symbol, interval, limit = 200, signal) =>
+    axios.get(`${BASE_URL}/forex/`, { params: { symbol, interval, limit }, signal }),
 
   getLatestPrice: (marketType, symbol, signal) =>
     axios.get(`${BASE_URL}/${marketType}/latest_price/`, {

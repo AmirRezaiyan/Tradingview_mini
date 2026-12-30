@@ -377,6 +377,7 @@ class ProviderServiceTests(TestCase):
 			with self.subTest(interval=interval):
 				result = get_forex_candles("EUR/USD", interval, limit=10)
 				self.assertEqual(result["candles"][0]["time"], expected)
+				self.assertEqual(result["exchange_timezone"], "America/New_York")
 				self.assertEqual(get_json_mock.call_args.kwargs["params"]["interval"], provider_interval)
 				self.assertNotIn("timezone", get_json_mock.call_args.kwargs["params"])
 
