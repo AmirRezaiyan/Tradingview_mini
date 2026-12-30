@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  calculateBollingerBands,
+  calculateEMA,
+  calculateMACD,
   calculateRSI,
+  calculateSMA,
   calculateStochastic,
   calculateVWAP,
 } from "../src/components/indicators.js";
@@ -64,4 +68,43 @@ test("VWAP weights typical prices using the supplied volume", () => {
   assert.equal(values.length, 2);
   assert.equal(values[0].value, 10);
   assert.equal(values[1].value, 17.5);
+});
+
+
+test("indicator calculations reject invalid periods and malformed candle values safely", () => {
+  const candles = candlesFromCloses([10, 11, 12, 13, 14, 15, 16, 17], 1);
+
+  assert.deepEqual(calculateSMA(candles, 0), []);
+  assert.deepEqual(calculateEMA(candles, 1.5), []);
+  assert.deepEqual(calculateRSI(candles, -1), []);
+  assert.deepEqual(calculateMACD(candles, 12, 12, 9), []);
+  assert.deepEqual(calculateBollingerBands(candles, 0), { upper: [], middle: [], lower: [] });
+  assert.deepEqual(calculateStochastic(candles, 3, 0), { k: [], d: [] });
+  assert.deepEqual(calculateVWAP([{ time: 1, high: 12, low: 10, close: 11, volume: -1 }]), []);
+});
+
+test("indicator calculations reject non-finite prices rather than emitting NaN", () => {
+  const malformed = [
+    { time: 1, open: 10, high: 12, low: 9, close: Number.NaN, volume: 1 },
+    { time: 2, open: 10, high: 12, low: 9, close: 11, volume: 1 },
+  ];
+
+  assert.deepEqual(calculateSMA(malformed, 1), []);
+  assert.deepEqual(calculateEMA(malformed, 1), []);
+  assert.deepEqual(calculateRSI(malformed, 1), []);
+  assert.deepEqual(calculateStochastic(malformed, 1, 1), { k: [], d: [] });
+  assert.deepEqual(calculateBollingerBands(malformed, 1), { upper: [], middle: [], lower: [] });
+});
+
+test("moving-average and RSI calculations normalize numeric-string close values", () => {
+  const numericStrings = candlesFromCloses([10, 11, 12, 11, 13, 14], 1)
+    .map((candle) => ({ ...candle, close: String(candle.close) }));
+
+  const sma = calculateSMA(numericStrings, 2);
+  const ema = calculateEMA(numericStrings, 2);
+  const rsi = calculateRSI(numericStrings, 2);
+
+  assert.ok(sma.every(({ value }) => Number.isFinite(value)));
+  assert.ok(ema.every(({ value }) => Number.isFinite(value)));
+  assert.ok(rsi.every(({ value }) => Number.isFinite(value)));
 });
