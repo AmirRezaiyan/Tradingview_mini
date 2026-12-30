@@ -1,4 +1,6 @@
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from io import StringIO
 from unittest.mock import patch
@@ -10,6 +12,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 
+from .services.cache import cached_market_call
 from .services.binance_service import get_crypto_candles
 from .services.candles import timestamp_to_seconds
 from .services.forex_service import get_forex_candles
@@ -195,6 +198,35 @@ class MarketEndpointTests(TestCase):
 		self.assertEqual(first.status_code, 200)
 		self.assertEqual(second.status_code, 429)
 		provider.assert_called_once()
+
+
+	def test_concurrent_identical_market_requests_share_one_provider_call(self):
+		cache.clear()
+		loader_started = threading.Event()
+		release_loader = threading.Event()
+		calls = 0
+		calls_lock = threading.Lock()
+
+		def loader():
+			nonlocal calls
+			with calls_lock:
+				calls += 1
+			loader_started.set()
+			release_loader.wait(timeout=2)
+			return {"symbol": "BTCUSDT", "price": 100.0}
+
+		with ThreadPoolExecutor(max_workers=6) as executor:
+			first = executor.submit(cached_market_call, "market:latest:crypto:BTCUSDT", 30, loader)
+			self.assertTrue(loader_started.wait(timeout=1))
+			followers = [
+				executor.submit(cached_market_call, "market:latest:crypto:BTCUSDT", 30, loader)
+				for _ in range(5)
+			]
+			release_loader.set()
+			results = [first.result(timeout=3), *(future.result(timeout=3) for future in followers)]
+
+		self.assertEqual(calls, 1)
+		self.assertTrue(all(result == results[0] for result in results))
 
 
 class ProviderServiceTests(TestCase):
