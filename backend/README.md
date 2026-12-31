@@ -17,7 +17,7 @@ python manage.py check
 python manage.py runserver
 ```
 
-The SQLite database is created locally by migrations. The local database file is intentionally excluded from Git. Do not put provider keys or real deployment secrets in `.env.example` or commit `.env`.
+The SQLite database is created locally by migrations. The local database file is intentionally excluded from Git. For a local PostgreSQL configuration, install `requirements-postgres.txt` instead of `requirements.txt`. Do not put provider keys or real deployment secrets in `.env.example` or commit `.env`.
 
 ## Configuration
 
@@ -30,7 +30,7 @@ CACHE_BACKEND=django.core.cache.backends.redis.RedisCache
 CACHE_LOCATION=redis://127.0.0.1:6379/1
 ```
 
-The Redis client and PostgreSQL driver are included in the backend requirements. Keep Redis private to the application network and use an authenticated Redis URL when the service requires a password. The root `compose.postgres.yaml` overlay selects PostgreSQL through `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`; the default Compose file continues to use SQLite. These environment variables, together with `CACHE_BACKEND` and `CACHE_LOCATION`, allow choosing deployment backends. LocMemCache remains suitable for a single local development process, but it does not share cache entries or throttle counts between worker processes.
+The Redis client is included in the pinned base requirements. The PostgreSQL adapter is intentionally optional: install `requirements-postgres.txt` for a PostgreSQL environment. The Compose PostgreSQL overlay enables it at image build time; the default SQLite image does not include the LGPL-licensed PostgreSQL driver. Keep Redis private to the application network and use an authenticated Redis URL when the service requires a password. The root `compose.postgres.yaml` overlay selects PostgreSQL through `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`; the default Compose file continues to use SQLite. These environment variables, together with `CACHE_BACKEND` and `CACHE_LOCATION`, allow choosing deployment backends. LocMemCache remains suitable for a single local development process, but it does not share cache entries or throttle counts between worker processes.
 
 Market candles and latest quotes are cached using `MARKET_CANDLES_CACHE_TTL` and `MARKET_LATEST_CACHE_TTL`. Anonymous request rates can be adjusted through `ANON_THROTTLE_RATE`, `MARKET_THROTTLE_RATE`, `NOTES_THROTTLE_RATE`, and `SYMBOL_SEARCH_THROTTLE_RATE`. DRF throttling is a best-effort application control, not a substitute for infrastructure-level abuse protection.
 

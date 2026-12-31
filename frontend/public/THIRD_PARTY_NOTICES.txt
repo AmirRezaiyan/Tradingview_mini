@@ -1,0 +1,7 @@
+Third-party notices for the browser application
+
+TradingView Lightweight Charts™
+Copyright (с) 2023 TradingView, Inc. https://www.tradingview.com/
+
+The TradingView Lightweight Charts component is distributed under the Apache License, Version 2.0.
+The complete license text is included at /licenses/Apache-2.0.txt.

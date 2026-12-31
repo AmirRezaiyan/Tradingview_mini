@@ -6,13 +6,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+ARG INSTALL_POSTGRES_DRIVER=false
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt ./
-RUN python -m pip install --upgrade pip \
-    && python -m pip install -r requirements.txt
+COPY requirements.txt requirements-postgres.txt ./
+RUN python -m pip install -r requirements.txt \
+    && if [ "${INSTALL_POSTGRES_DRIVER}" = "true" ]; then python -m pip install -r requirements-postgres.txt; fi
 
 COPY . .
 

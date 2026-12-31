@@ -15,6 +15,9 @@ services:
     restart: unless-stopped
 
   backend:
+    build:
+      args:
+        INSTALL_POSTGRES_DRIVER: "true"
     environment:
       DB_ENGINE: django.db.backends.postgresql
       DB_NAME: ${POSTGRES_DB:-tradingview_mini}

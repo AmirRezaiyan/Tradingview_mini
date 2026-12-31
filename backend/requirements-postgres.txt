@@ -1,0 +1,3 @@
+# Optional PostgreSQL driver. The default SQLite deployment does not install it.
+-r requirements.txt
+psycopg[binary]==3.3.11

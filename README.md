@@ -134,3 +134,7 @@ Issues and pull requests are welcome. When reporting a chart or data issue, incl
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for the full license text.
+
+## Third-party notices
+
+The complete npm and Python dependency/license inventory is documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The browser build also ships the Lightweight Charts attribution and Apache-2.0 license at `/THIRD_PARTY_NOTICES.txt`.
