@@ -1,5 +1,7 @@
 # TradingView Mini
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 TradingView Mini es un espacio de trabajo de gráficos desarrollado con React, Django REST Framework y Lightweight Charts. Incluye datos de mercado para criptomonedas y divisas, indicadores técnicos, herramientas de dibujo, favoritos locales y notas compartidas.
 
 ## Funciones
@@ -43,4 +45,4 @@ Desde `backend/`: `python manage.py check` y `python manage.py test`.
 
 ## Licencia
 
-El repositorio todavía no contiene un archivo `LICENSE`. La disponibilidad pública en GitHub no concede automáticamente permisos generales de reutilización o redistribución.
+Este proyecto está publicado bajo la licencia MIT. Consulta el archivo [LICENSE](LICENSE) para ver el texto completo de la licencia.

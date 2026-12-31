@@ -1,5 +1,7 @@
 # TradingView Mini
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A lightweight, full-stack charting workspace built with **React**, **Django REST Framework**, and **Lightweight Charts**. It provides interactive candlestick charts for crypto and forex markets, technical indicators, drawing tools, a watchlist, and symbol-based notes.
 
 ## Features
@@ -131,4 +133,4 @@ Issues and pull requests are welcome. When reporting a chart or data issue, incl
 
 ## License
 
-This repository does not currently contain a `LICENSE` file. A public GitHub repository is not automatically licensed for reuse or redistribution. Add a license (for example, MIT or Apache-2.0) before presenting the project as open source with explicit reuse permissions.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for the full license text.
