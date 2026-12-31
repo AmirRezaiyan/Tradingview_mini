@@ -137,4 +137,4 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ## Third-party notices
 
-The complete npm and Python dependency/license inventory is documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The browser build also ships the Lightweight Charts attribution and Apache-2.0 license at `/THIRD_PARTY_NOTICES.txt`.
+The complete npm and Python dependency/license inventory is documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The browser build ships the Lightweight Charts attribution at `/THIRD_PARTY_NOTICES.txt` and the Apache-2.0 license at `/licenses/Apache-2.0.txt`.
